@@ -4,6 +4,7 @@ function createTournamentController({
     listTournaments,
     updateTournament,
     publishTournament,
+    unpublishTournament,
     deleteTournament,
 }) {
     return {
@@ -62,6 +63,18 @@ function createTournamentController({
         async publish(req, res, next) {
             try {
                 const tournament = await publishTournament.execute(req.validatedParams.id, req.auth.userId);
+                return res.status(200).json({ success: true, data: tournament.toJSON() });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
+        async unpublish(req, res, next) {
+            try {
+                const tournament = await unpublishTournament.execute(
+                    req.validatedParams.id,
+                    req.auth.userId,
+                );
                 return res.status(200).json({ success: true, data: tournament.toJSON() });
             } catch (error) {
                 return next(error);

@@ -22,3 +22,14 @@ test('owners can get drafts but other users cannot discover them', async () => {
     await assert.rejects(useCase.execute(2, 9), { statusCode: 404 });
     await assert.rejects(useCase.execute(2), { statusCode: 404 });
 });
+
+test('owners can retrieve unpublished tournaments while public users cannot', async () => {
+    const unpublished = { id: 2, createdBy: 8, publicationStatus: PublicationStatus.UNPUBLISHED };
+    const useCase = new GetTournament({
+        tournamentRepository: { findById: async () => unpublished },
+    });
+
+    assert.equal(await useCase.execute(2, 8), unpublished);
+    await assert.rejects(useCase.execute(2, 9), { statusCode: 404 });
+    await assert.rejects(useCase.execute(2), { statusCode: 404 });
+});

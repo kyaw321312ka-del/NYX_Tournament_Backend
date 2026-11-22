@@ -13,6 +13,7 @@ datasource db {
 enum PublicationStatus {
   draft
   published
+  unpublished
 }
 
 enum PartnerInvitationStatus {

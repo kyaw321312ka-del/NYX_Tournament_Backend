@@ -30,6 +30,13 @@ function createTournamentRouter({
         validate(schemas.tournamentIdSchema, 'params'),
         controller.publish,
     );
+    router.post(
+        '/:id/unpublish',
+        authenticate,
+        requireAdmin,
+        validate(schemas.tournamentIdSchema, 'params'),
+        controller.unpublish,
+    );
     router.delete(
         '/:id',
         authenticate,

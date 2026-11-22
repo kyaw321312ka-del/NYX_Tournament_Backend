@@ -244,7 +244,7 @@ class PrismaTournamentRepository extends TournamentRepository {
             throw new TournamentError(404, 'Tournament not found.');
         }
         if (existing.publicationStatus !== PublicationStatus.DRAFT) {
-            throw new TournamentError(409, 'Published tournaments cannot be edited.');
+            throw new TournamentError(409, 'Only draft tournaments can be edited.');
         }
         if (data.title !== undefined) {
             try {
@@ -339,6 +339,26 @@ class PrismaTournamentRepository extends TournamentRepository {
         const record = await this.prisma.tournament.update({
             where: { id },
             data: { publicationStatus: PublicationStatus.PUBLISHED },
+            include: tournamentInclude,
+        });
+        return Tournament.fromRecord(record);
+    }
+
+    async unpublishOwned(id, userId) {
+        const existing = await this.prisma.tournament.findUnique({
+            where: { id },
+            select: { id: true, createdBy: true, publicationStatus: true },
+        });
+        if (!existing || existing.createdBy !== userId) {
+            throw new TournamentError(404, 'Tournament not found.');
+        }
+        if (existing.publicationStatus !== PublicationStatus.PUBLISHED) {
+            throw new TournamentError(409, 'Only published tournaments can be unpublished.');
+        }
+
+        const record = await this.prisma.tournament.update({
+            where: { id },
+            data: { publicationStatus: PublicationStatus.UNPUBLISHED },
             include: tournamentInclude,
         });
         return Tournament.fromRecord(record);

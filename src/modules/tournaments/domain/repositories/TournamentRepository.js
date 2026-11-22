@@ -19,6 +19,10 @@ class TournamentRepository {
         throw new Error('TournamentRepository.publishOwned must be implemented');
     }
 
+    async unpublishOwned() {
+        throw new Error('TournamentRepository.unpublishOwned must be implemented');
+    }
+
     async deleteOwned() {
         throw new Error('TournamentRepository.deleteOwned must be implemented');
     }

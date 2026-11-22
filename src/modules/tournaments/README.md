@@ -9,6 +9,7 @@ All tournament routes are mounted at `/api/tournaments`.
 | `POST` | `/` | Create a draft tournament (bearer token required) |
 | `PUT` | `/:id` | Update an owned draft (bearer token required) |
 | `POST` | `/:id/publish` | Publish an owned draft (bearer token required) |
+| `POST` | `/:id/unpublish` | Hide a published tournament without unlocking edits (bearer token required) |
 | `DELETE` | `/:id` | Delete an owned tournament (bearer token required) |
 
 Creation accepts `title`, `startDate`, and `endDate`. Optional tournament
@@ -25,6 +26,24 @@ points. Administrators supply the points; the backend does not hardcode
 placement awards.
 Tournament titles must be unique across the site. Creating a tournament or
 renaming a draft to an existing title returns `409 Conflict`.
+Unpublishing changes its status to `unpublished`, removes it from public
+listings, and keeps it locked against edits. The owner can republish it later
+with `POST /api/tournaments/:id/publish`; its tournament data is preserved.
+
+Unpublish a published tournament with an admin bearer token:
+
+```http
+POST /api/tournaments/4/unpublish
+Authorization: Bearer {{adminToken}}
+```
+
+Publish a draft, or republish an unpublished tournament, with:
+
+```http
+POST /api/tournaments/4/publish
+Authorization: Bearer {{adminToken}}
+```
+
 The shared category catalog is returned by `GET /api/auth/categories`; use its
 `categoryCode`, `name`, and `pairingType` as `categoryCode`, `categoryName`,
 and `pairingType`. Tournament categories store tournament-specific settings
