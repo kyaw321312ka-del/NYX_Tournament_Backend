@@ -244,6 +244,7 @@ model Tournament {
   categories TournamentCategory[]
 
   @@index([createdBy])
+  @@unique([title])
   @@map("tournaments")
 }
 

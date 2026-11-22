@@ -121,6 +121,28 @@ async function resolveTournamentCategories(database, categories) {
     return resolvedCategories;
 }
 
+function isTournamentTitleConflict(error) {
+    if (error?.code !== 'P2002') return false;
+    const target = error.meta?.target;
+    const targetFields = Array.isArray(target) ? target : [target];
+    return targetFields.some((field) => (
+        typeof field === 'string' && field.toLowerCase().includes('title')
+    ));
+}
+
+async function ensureUniqueTournamentTitle(database, title, excludeId = null) {
+    const existing = await database.tournament.findFirst({
+        where: {
+            title,
+            ...(excludeId === null ? {} : { id: { not: excludeId } }),
+        },
+        select: { id: true },
+    });
+    if (existing) {
+        throw new TournamentError(409, 'A tournament with this title already exists.');
+    }
+}
+
 class PrismaTournamentRepository extends TournamentRepository {
     constructor(prisma) {
         super();
@@ -128,42 +150,50 @@ class PrismaTournamentRepository extends TournamentRepository {
     }
 
     async create(createdBy, data) {
-        return this.prisma.$transaction(async (transaction) => {
-            const created = await transaction.tournament.create({
-                data: {
-                    createdBy,
-                    title: data.title,
-                    bannerUrl: data.bannerUrl,
-                    description: data.description,
-                    startDate: new Date(data.startDate),
-                    endDate: new Date(data.endDate),
-                    rankingPointsPool: data.rankingPointsPool,
-                    venues: data.venues.length ? { create: data.venues } : undefined,
-                    rules: data.rules.length ? { create: data.rules } : undefined,
-                },
-                select: { id: true },
-            });
-            const categories = await resolveTournamentCategories(transaction, data.categories);
-            for (const category of categories) {
-                const { pointTiers, drawConfiguration, ...categoryData } = category;
-                await transaction.tournamentCategory.create({
+        try {
+            return await this.prisma.$transaction(async (transaction) => {
+                await ensureUniqueTournamentTitle(transaction, data.title);
+                const created = await transaction.tournament.create({
                     data: {
-                        tournamentId: created.id,
-                        ...categoryData,
-                        drawConfiguration: drawConfiguration
-                            ? { create: drawConfiguration }
-                            : { create: { drawFormat: 'SINGLE_ELIMINATION', seedingMethod: 'MANUAL' } },
-                        pointTiers: pointTiers?.length ? { create: pointTiers } : undefined,
+                        createdBy,
+                        title: data.title,
+                        bannerUrl: data.bannerUrl,
+                        description: data.description,
+                        startDate: new Date(data.startDate),
+                        endDate: new Date(data.endDate),
+                        rankingPointsPool: data.rankingPointsPool,
+                        venues: data.venues.length ? { create: data.venues } : undefined,
+                        rules: data.rules.length ? { create: data.rules } : undefined,
                     },
+                    select: { id: true },
                 });
-            }
+                const categories = await resolveTournamentCategories(transaction, data.categories);
+                for (const category of categories) {
+                    const { pointTiers, drawConfiguration, ...categoryData } = category;
+                    await transaction.tournamentCategory.create({
+                        data: {
+                            tournamentId: created.id,
+                            ...categoryData,
+                            drawConfiguration: drawConfiguration
+                                ? { create: drawConfiguration }
+                                : { create: { drawFormat: 'SINGLE_ELIMINATION', seedingMethod: 'MANUAL' } },
+                            pointTiers: pointTiers?.length ? { create: pointTiers } : undefined,
+                        },
+                    });
+                }
 
-            const record = await transaction.tournament.findUnique({
-                where: { id: created.id },
-                include: tournamentInclude,
+                const record = await transaction.tournament.findUnique({
+                    where: { id: created.id },
+                    include: tournamentInclude,
+                });
+                return Tournament.fromRecord(record);
             });
-            return Tournament.fromRecord(record);
-        });
+        } catch (error) {
+            if (isTournamentTitleConflict(error)) {
+                throw new TournamentError(409, 'A tournament with this title already exists.');
+            }
+            throw error;
+        }
     }
 
     async findById(id) {
@@ -216,6 +246,17 @@ class PrismaTournamentRepository extends TournamentRepository {
         if (existing.publicationStatus !== PublicationStatus.DRAFT) {
             throw new TournamentError(409, 'Published tournaments cannot be edited.');
         }
+        if (data.title !== undefined) {
+            try {
+                await ensureUniqueTournamentTitle(this.prisma, data.title, id);
+            } catch (error) {
+                if (error instanceof TournamentError) throw error;
+                if (isTournamentTitleConflict(error)) {
+                    throw new TournamentError(409, 'A tournament with this title already exists.');
+                }
+                throw error;
+            }
+        }
         const startDate = data.startDate ? new Date(data.startDate) : existing.startDate;
         const endDate = data.endDate ? new Date(data.endDate) : existing.endDate;
         if (endDate < startDate) {
@@ -231,41 +272,52 @@ class PrismaTournamentRepository extends TournamentRepository {
         if (data.startDate !== undefined) scalarData.startDate = new Date(data.startDate);
         if (data.endDate !== undefined) scalarData.endDate = new Date(data.endDate);
 
-        const record = await this.prisma.$transaction(async (transaction) => {
-            const createData = { ...scalarData };
-            for (const [field, model] of [
-                ['venues', 'tournamentVenue'],
-                ['rules', 'tournamentRule'],
-                ['categories', 'tournamentCategory'],
-            ]) {
-                if (data[field] !== undefined) {
-                    const items = field === 'categories'
-                        ? await resolveTournamentCategories(transaction, data.categories)
-                        : data[field];
-                    await transaction[model].deleteMany({ where: { tournamentId: id } });
-                    createData[field] = { create: items.map((item) => {
-                        if (field !== 'categories') return item;
-                        const { pointTiers, drawConfiguration, ...category } = item;
-                        return {
-                            ...category,
-                            drawConfiguration: drawConfiguration
-                                ? { create: drawConfiguration }
-                                : { create: { drawFormat: 'SINGLE_ELIMINATION', seedingMethod: 'MANUAL' } },
-                            pointTiers: pointTiers?.length ? { create: pointTiers } : undefined,
-                        };
-                    }) };
+        let record;
+        try {
+            record = await this.prisma.$transaction(async (transaction) => {
+                if (data.title !== undefined) {
+                    await ensureUniqueTournamentTitle(transaction, data.title, id);
                 }
-            }
-            const tournament = await transaction.tournament.update({
-                where: { id },
-                data: createData,
-                include: tournamentInclude,
+                const createData = { ...scalarData };
+                for (const [field, model] of [
+                    ['venues', 'tournamentVenue'],
+                    ['rules', 'tournamentRule'],
+                    ['categories', 'tournamentCategory'],
+                ]) {
+                    if (data[field] !== undefined) {
+                        const items = field === 'categories'
+                            ? await resolveTournamentCategories(transaction, data.categories)
+                            : data[field];
+                        await transaction[model].deleteMany({ where: { tournamentId: id } });
+                        createData[field] = { create: items.map((item) => {
+                            if (field !== 'categories') return item;
+                            const { pointTiers, drawConfiguration, ...category } = item;
+                            return {
+                                ...category,
+                                drawConfiguration: drawConfiguration
+                                    ? { create: drawConfiguration }
+                                    : { create: { drawFormat: 'SINGLE_ELIMINATION', seedingMethod: 'MANUAL' } },
+                                pointTiers: pointTiers?.length ? { create: pointTiers } : undefined,
+                            };
+                        }) };
+                    }
+                }
+                const tournament = await transaction.tournament.update({
+                    where: { id },
+                    data: createData,
+                    include: tournamentInclude,
+                });
+                return {
+                    tournament,
+                    previousBannerUrl: existing.bannerUrl,
+                };
             });
-            return {
-                tournament,
-                previousBannerUrl: existing.bannerUrl,
-            };
-        });
+        } catch (error) {
+            if (isTournamentTitleConflict(error)) {
+                throw new TournamentError(409, 'A tournament with this title already exists.');
+            }
+            throw error;
+        }
         return {
             tournament: Tournament.fromRecord(record.tournament),
             previousBannerUrl: record.previousBannerUrl,

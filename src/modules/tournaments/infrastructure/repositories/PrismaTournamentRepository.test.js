@@ -32,6 +32,7 @@ function createTournamentPrisma(categoryDefinitions) {
             },
         },
         tournament: {
+            findFirst: async () => null,
             create: async ({ data }) => {
                 calls.tournamentCreate.push(data);
                 return { id: 15 };
@@ -119,6 +120,90 @@ test('persists entry fees with tournament categories, not the tournament', async
         ]),
         [['MS', "Men's Singles", 'singles'], ['MD', "Men's Doubles", 'doubles']],
     );
+});
+
+test('rejects duplicate tournament titles during creation', async () => {
+    let createCalled = false;
+    const repository = new PrismaTournamentRepository({
+        $transaction: async (callback) => callback({
+            tournament: {
+                findFirst: async ({ where }) => {
+                    assert.deepEqual(where, { title: 'NYX Open' });
+                    return { id: 15 };
+                },
+                create: async () => { createCalled = true; },
+            },
+        }),
+    });
+
+    await assert.rejects(
+        repository.create(3, {
+            title: 'NYX Open',
+            startDate: '2027-05-10',
+            endDate: '2027-05-11',
+            venues: [],
+            rules: [],
+            categories: [],
+        }),
+        { statusCode: 409, message: 'A tournament with this title already exists.' },
+    );
+    assert.equal(createCalled, false);
+});
+
+test('maps database title uniqueness conflicts during creation', async () => {
+    const repository = new PrismaTournamentRepository({
+        $transaction: async (callback) => callback({
+            tournament: {
+                findFirst: async () => null,
+                create: async () => {
+                    const error = new Error('Unique constraint failed');
+                    error.code = 'P2002';
+                    error.meta = { target: ['title'] };
+                    throw error;
+                },
+            },
+        }),
+    });
+
+    await assert.rejects(
+        repository.create(3, {
+            title: 'NYX Open',
+            startDate: '2027-05-10',
+            endDate: '2027-05-11',
+            venues: [],
+            rules: [],
+            categories: [],
+        }),
+        { statusCode: 409, message: 'A tournament with this title already exists.' },
+    );
+});
+
+test('rejects duplicate tournament titles when updating a draft', async () => {
+    let transactionStarted = false;
+    const repository = new PrismaTournamentRepository({
+        tournament: {
+            findFirst: async ({ where }) => (
+                where.id
+                    ? {
+                        id: 15,
+                        publicationStatus: 'draft',
+                        startDate: new Date('2027-05-10T00:00:00Z'),
+                        endDate: new Date('2027-05-11T00:00:00Z'),
+                        bannerUrl: null,
+                    }
+                    : { id: 16 }
+            ),
+        },
+        $transaction: async () => {
+            transactionStarted = true;
+        },
+    });
+
+    await assert.rejects(
+        repository.updateOwned(15, 3, { title: 'NYX Open' }),
+        { statusCode: 409, message: 'A tournament with this title already exists.' },
+    );
+    assert.equal(transactionStarted, false);
 });
 
 test('allows separate age divisions for the same catalog category', async () => {
@@ -269,6 +354,7 @@ test('updates draft tournament categories through shared category IDs', async ()
                 deleteMany: async () => ({ count: 0 }),
             },
             tournament: {
+                findFirst: async () => null,
                 update: async ({ data }) => {
                     updateData = data;
                     return {

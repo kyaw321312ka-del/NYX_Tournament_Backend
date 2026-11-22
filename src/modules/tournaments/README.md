@@ -23,6 +23,8 @@ for the configurable 15-point format. `pointTiers` configures the ranking
 points awarded for final placements; placements without a tier receive no
 points. Administrators supply the points; the backend does not hardcode
 placement awards.
+Tournament titles must be unique across the site. Creating a tournament or
+renaming a draft to an existing title returns `409 Conflict`.
 The shared category catalog is returned by `GET /api/auth/categories`; use its
 `categoryCode`, `name`, and `pairingType` as `categoryCode`, `categoryName`,
 and `pairingType`. Tournament categories store tournament-specific settings
