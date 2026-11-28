@@ -94,7 +94,8 @@ test('republishes an owned unpublished tournament without editing its contents',
     assert.deepEqual(updateArgs.data, { publicationStatus: 'published' });
 });
 
-test('prevents editing an unpublished tournament', async () => {
+test('allows editing an unpublished tournament while keeping it unpublished', async () => {
+    let updateData;
     const repository = new PrismaTournamentRepository({
         tournament: {
             findFirst: async () => ({
@@ -105,13 +106,51 @@ test('prevents editing an unpublished tournament', async () => {
                 bannerUrl: null,
             }),
         },
+        $transaction: async (callback) => {
+            const result = await callback({
+                tournament: {
+                    update: async ({ data }) => {
+                        updateData = data;
+                        return {
+                            id: 4,
+                            title: tournament.title,
+                            description: data.description,
+                            publicationStatus: 'unpublished',
+                        };
+                    },
+                },
+            });
+            return { tournament: result.tournament, previousBannerUrl: null };
+        },
+    });
+
+    const updated = await repository.updateOwned(4, 7, {
+        description: 'Updated while unpublished',
+    });
+
+    assert.deepEqual(updateData, { description: 'Updated while unpublished' });
+    assert.equal(updated.tournament.description, 'Updated while unpublished');
+    assert.equal(updated.tournament.publicationStatus, 'unpublished');
+});
+
+test('prevents editing a published tournament', async () => {
+    const repository = new PrismaTournamentRepository({
+        tournament: {
+            findFirst: async () => ({
+                id: 4,
+                publicationStatus: 'published',
+                startDate: new Date('2027-05-10T00:00:00Z'),
+                endDate: new Date('2027-05-11T00:00:00Z'),
+                bannerUrl: null,
+            }),
+        },
     });
 
     await assert.rejects(
-        repository.updateOwned(4, 7, { description: 'Change after unpublishing' }),
+        repository.updateOwned(4, 7, { description: 'Change while published' }),
         {
             statusCode: 409,
-            message: 'Only draft tournaments can be edited.',
+            message: 'Only draft or unpublished tournaments can be edited.',
         },
     );
 });

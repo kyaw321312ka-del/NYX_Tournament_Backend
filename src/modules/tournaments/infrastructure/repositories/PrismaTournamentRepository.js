@@ -243,8 +243,11 @@ class PrismaTournamentRepository extends TournamentRepository {
         if (!existing) {
             throw new TournamentError(404, 'Tournament not found.');
         }
-        if (existing.publicationStatus !== PublicationStatus.DRAFT) {
-            throw new TournamentError(409, 'Only draft tournaments can be edited.');
+        if (
+            existing.publicationStatus !== PublicationStatus.DRAFT
+            && existing.publicationStatus !== PublicationStatus.UNPUBLISHED
+        ) {
+            throw new TournamentError(409, 'Only draft or unpublished tournaments can be edited.');
         }
         if (data.title !== undefined) {
             try {

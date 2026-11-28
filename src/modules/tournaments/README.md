@@ -27,8 +27,9 @@ placement awards.
 Tournament titles must be unique across the site. Creating a tournament or
 renaming a draft to an existing title returns `409 Conflict`.
 Unpublishing changes its status to `unpublished`, removes it from public
-listings, and keeps it locked against edits. The owner can republish it later
-with `POST /api/tournaments/:id/publish`; its tournament data is preserved.
+listings. Draft and unpublished tournaments can be edited; published
+tournaments are locked against edits. The owner can republish an unpublished
+tournament later with `POST /api/tournaments/:id/publish`.
 
 Unpublish a published tournament with an admin bearer token:
 
@@ -95,7 +96,7 @@ request body, and optionally include a `banner` file field. JPEG, PNG, and WebP
 files up to 10 MB are accepted. The file is stored in
 `uploads/tournament-banners`, and `bannerUrl` is set to its public URL under
 `/uploads/tournament-banners/`. Existing JSON requests without a file remain
-supported. Only draft tournaments can be edited.
+supported. Only draft or unpublished tournaments can be edited.
 
 In Bruno, choose **Body → Multipart Form**, add `tournament` as a text field
 containing the same JSON object used by the JSON API, then add `banner` as a
