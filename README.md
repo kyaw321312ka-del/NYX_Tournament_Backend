@@ -125,7 +125,8 @@ Form**, add the text fields `name`, `gender`, `phno`, `password`,
 `currentPassword`, and `categoryIds` as needed, then attach files using
 `profileImage`, `frontIdImg`, and `backIdImg`. Get category IDs from
 `GET /api/auth/categories`. Changing a password or requesting an email change
-requires `currentPassword`.
+requires `currentPassword`. Changing the password invalidates existing access
+tokens, so sign in again afterward.
 
 Email changes take effect only after the new address is verified:
 
@@ -139,6 +140,15 @@ Email changes take effect only after the new address is verified:
 After the API sends a code to the new address, submit it to
 `POST /api/users/me/email/verify` as `{"otp":"123456"}`.
 The code expires after 10 minutes and allows up to five attempts.
+
+Forgot-password requests use `POST /api/auth/forgot-password` with
+`{"email":"player@example.com"}`. If the account exists and is verified, a
+six-digit code is emailed and expires after five minutes. Verify it using
+`POST /api/auth/verify-reset-otp` with the email and OTP to receive a
+short-lived, single-use `resetToken`. Submit that token with `newPassword` to
+`POST /api/auth/reset-password`. The password is hashed and existing access
+tokens are invalidated; the user must sign in again. Responses to reset
+requests do not reveal whether an email address is registered.
 
 Logout with `POST /api/auth/logout` and the current bearer token. The API
 revokes that access token immediately; the client should also remove its

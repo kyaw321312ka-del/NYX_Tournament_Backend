@@ -30,9 +30,14 @@ test('checks whether a token ID has been revoked', async () => {
         revokedAccessToken: {
             findUnique: async ({ where }) => (where.tokenId === 'revoked' ? { tokenId: 'revoked' } : null),
         },
+        user: {
+            findUnique: async ({ where }) => (where.id === 8 ? { authVersion: 2 } : null),
+        },
     };
     const repository = new PrismaTokenRevocationRepository(prisma);
 
-    assert.equal(await repository.isRevoked('revoked'), true);
-    assert.equal(await repository.isRevoked('active'), false);
+    assert.equal(await repository.isRevoked('revoked', 8, 2), true);
+    assert.equal(await repository.isRevoked('active', 8, 2), false);
+    assert.equal(await repository.isRevoked('active', 8, 1), true);
+    assert.equal(await repository.isRevoked('active', 99, 0), true);
 });

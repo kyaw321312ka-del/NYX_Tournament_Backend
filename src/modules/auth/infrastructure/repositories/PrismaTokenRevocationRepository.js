@@ -17,12 +17,21 @@ class PrismaTokenRevocationRepository {
         });
     }
 
-    async isRevoked(tokenId) {
-        const revoked = await this.prisma.revokedAccessToken.findUnique({
-            where: { tokenId },
-            select: { tokenId: true },
-        });
-        return Boolean(revoked);
+    async isRevoked(tokenId, userId, authVersion) {
+        const [revoked, user] = await Promise.all([
+            this.prisma.revokedAccessToken.findUnique({
+                where: { tokenId },
+                select: { tokenId: true },
+            }),
+            userId === undefined
+                ? null
+                : this.prisma.user.findUnique({
+                    where: { id: userId },
+                    select: { authVersion: true },
+                }),
+        ]);
+        return Boolean(revoked)
+            || (userId !== undefined && (!user || user.authVersion !== authVersion));
     }
 }
 

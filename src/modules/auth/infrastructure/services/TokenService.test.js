@@ -8,11 +8,12 @@ test('access tokens include revocation identity and reject tampering', () => {
 
   try {
     const service = new TokenService();
-    const token = service.issue({ id: 42, roleId: 3 });
+    const token = service.issue({ id: 42, roleId: 3, authVersion: 4 });
 
     const identity = service.verify(token);
     assert.equal(identity.userId, 42);
     assert.equal(identity.roleId, 3);
+    assert.equal(identity.authVersion, 4);
     assert.match(identity.tokenId, /^[\da-f-]{36}$/i);
     assert.ok(identity.expiresAt > Math.floor(Date.now() / 1000));
     assert.throws(() => service.verify(`${token}tampered`), {

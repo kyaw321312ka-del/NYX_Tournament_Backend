@@ -9,7 +9,10 @@ const TOKEN_LIFETIME = '3h';
 class TokenService {
   issue(user) {
     return jwt.sign(
-      { roleId: user.roleId },
+      {
+        roleId: user.roleId,
+        authVersion: Number.isSafeInteger(user.authVersion) ? user.authVersion : 0,
+      },
       this.getSecret(),
       {
         algorithm: 'HS256',
@@ -34,7 +37,9 @@ class TokenService {
         || !payload.sub
         || !Number.isSafeInteger(Number(payload.sub))
         || typeof payload.jti !== 'string'
-        || !Number.isSafeInteger(payload.exp)) {
+        || !Number.isSafeInteger(payload.exp)
+        || (payload.authVersion !== undefined
+          && (!Number.isSafeInteger(payload.authVersion) || payload.authVersion < 0))) {
         throw new AuthError(401, 'Invalid or expired access token.');
       }
 
@@ -42,6 +47,7 @@ class TokenService {
         userId: Number(payload.sub),
         roleId: payload.roleId,
         tokenId: payload.jti,
+        authVersion: payload.authVersion ?? 0,
         expiresAt: payload.exp,
       };
     } catch (error) {

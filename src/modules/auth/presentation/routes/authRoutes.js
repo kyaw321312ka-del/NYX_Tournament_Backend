@@ -82,6 +82,24 @@ function createAuthRouter({ controller, schemas, authenticate }) {
   );
   router.get('/categories', controller.listCategories);
   router.post('/verify-email', createRateLimiter(10, 15 * 60 * 1000), validate(schemas.verifyEmail), controller.verifyEmail);
+  router.post(
+    '/forgot-password',
+    createRateLimiter(3, 15 * 60 * 1000),
+    validate(schemas.forgotPassword),
+    controller.forgotPassword,
+  );
+  router.post(
+    '/verify-reset-otp',
+    createRateLimiter(10, 15 * 60 * 1000),
+    validate(schemas.verifyPasswordResetOtp),
+    controller.verifyPasswordReset,
+  );
+  router.post(
+    '/reset-password',
+    createRateLimiter(10, 15 * 60 * 1000),
+    validate(schemas.resetPassword),
+    controller.resetPassword,
+  );
   router.post('/login', createRateLimiter(10, 15 * 60 * 1000), validate(schemas.login), controller.login);
   router.get('/me', authenticate, controller.me);
   router.post('/logout', authenticate, controller.logout);

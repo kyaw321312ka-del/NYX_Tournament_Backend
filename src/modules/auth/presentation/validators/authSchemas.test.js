@@ -136,3 +136,29 @@ test('email verification accepts only six-digit codes', () => {
     otp: '12345x',
   }).success, false);
 });
+
+test('password reset validates normalized emails, six-digit codes, and bcrypt-safe passwords', () => {
+  assert.deepEqual(schemas.forgotPassword.safeParse({
+    email: ' PLAYER@example.com ',
+  }).data, { email: 'player@example.com' });
+  assert.deepEqual(schemas.verifyPasswordResetOtp.safeParse({
+    email: 'PLAYER@example.com',
+    otp: '123456',
+  }).data, { email: 'player@example.com', otp: '123456' });
+  assert.equal(schemas.verifyPasswordResetOtp.safeParse({
+    email: 'player@example.com',
+    otp: '12345x',
+  }).success, false);
+  assert.equal(schemas.resetPassword.safeParse({
+    resetToken: 'a'.repeat(43),
+    newPassword: 'new-secure-password',
+  }).success, true);
+  assert.equal(schemas.resetPassword.safeParse({
+    resetToken: 'too-short',
+    newPassword: 'short',
+  }).success, false);
+  assert.equal(schemas.resetPassword.safeParse({
+    resetToken: 'a'.repeat(43),
+    newPassword: 'é'.repeat(37),
+  }).success, false);
+});

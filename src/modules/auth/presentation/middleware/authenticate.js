@@ -11,7 +11,11 @@ function createAuthenticate(tokenService, tokenRevocationRepository) {
 
     try {
       const auth = tokenService.verify(match[1]);
-      if (await tokenRevocationRepository?.isRevoked(auth.tokenId)) {
+      if (await tokenRevocationRepository?.isRevoked(
+        auth.tokenId,
+        auth.userId,
+        auth.authVersion,
+      )) {
         throw new AuthError(401, 'Invalid or expired access token.');
       }
       req.auth = auth;

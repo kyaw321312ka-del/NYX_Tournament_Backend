@@ -90,6 +90,7 @@ model User {
   phno            String?   @db.VarChar(30)
   email           String    @unique @db.VarChar(254)
   passwordHash    String    @map("password") @db.VarChar(255)
+  authVersion     Int       @default(0) @map("auth_version")
   emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamp(0)
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
@@ -107,6 +108,7 @@ model User {
   partnerInvitationsReceived TournamentPartnerInvitation[]  @relation("PartnerInvitationReceiver")
   paymentsVerified           TournamentPayment[]            @relation("PaymentVerifier")
   pendingEmailChange         PendingEmailChange?
+  passwordResetRequest       PasswordResetRequest?
 
   @@index([roleId])
   @@map("users")
@@ -182,6 +184,24 @@ model PendingEmailChange {
 
   @@index([otpExpiresAt])
   @@map("pending_email_changes")
+}
+
+model PasswordResetRequest {
+  id                  Int       @id @default(autoincrement())
+  userId              Int       @unique @map("user_id")
+  otpHash             String?   @map("otp_hash") @db.VarChar(64)
+  otpExpiresAt        DateTime? @map("otp_expires_at") @db.Timestamp(0)
+  attempts            Int       @default(0)
+  resetTokenHash      String?   @map("reset_token_hash") @db.VarChar(64)
+  resetTokenExpiresAt DateTime? @map("reset_token_expires_at") @db.Timestamp(0)
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([otpExpiresAt])
+  @@index([resetTokenExpiresAt])
+  @@map("password_reset_requests")
 }
 
 model RevokedAccessToken {

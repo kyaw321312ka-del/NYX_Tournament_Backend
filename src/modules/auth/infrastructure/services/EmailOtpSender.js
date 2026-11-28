@@ -20,7 +20,17 @@ class EmailOtpSender {
     );
   }
 
-  async sendOtp(email, code, subject, message) {
+  async sendPasswordResetOtp(email, code) {
+    return this.sendOtp(
+      email,
+      code,
+      'Reset your NYX Tournament password',
+      'Your NYX Tournament password reset code is',
+      5,
+    );
+  }
+
+  async sendOtp(email, code, subject, message, expiresInMinutes = 10) {
     const { SMTP_HOST, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
     const port = Number(process.env.SMTP_PORT || 587);
     const from = SMTP_FROM || SMTP_USER;
@@ -49,8 +59,8 @@ class EmailOtpSender {
       from,
       to: email,
       subject,
-      text: `${message} ${code}. It expires in 10 minutes.`,
-      html: `<p>${message} <strong>${code}</strong>.</p><p>It expires in 10 minutes.</p>`,
+      text: `${message} ${code}. It expires in ${expiresInMinutes} minutes.`,
+      html: `<p>${message} <strong>${code}</strong>.</p><p>It expires in ${expiresInMinutes} minutes.</p>`,
     });
   }
 }

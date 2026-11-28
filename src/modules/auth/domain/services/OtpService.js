@@ -1,15 +1,15 @@
 const { createHmac, randomInt, timingSafeEqual } = require('node:crypto');
 const AuthError = require('../errors/AuthError');
 
-const OTP_LIFETIME_MS = 10 * 60 * 1000;
+const DEFAULT_OTP_LIFETIME_MS = 10 * 60 * 1000;
 
 class OtpService {
-  create() {
+  create(lifetimeMs = DEFAULT_OTP_LIFETIME_MS) {
     const code = String(randomInt(100000, 1000000));
     return {
       code,
       hash: this.hash(code),
-      expiresAt: new Date(Date.now() + OTP_LIFETIME_MS),
+      expiresAt: new Date(Date.now() + lifetimeMs),
     };
   }
 

@@ -66,6 +66,33 @@ test('updates profile categories and returns replaced image references', async (
     });
 });
 
+test('increments auth version when a user changes their password', async () => {
+    let updateArgs;
+    const repository = new PrismaUserRepository({
+        $transaction: async (callback) => callback({
+            user: {
+                findUnique: async () => ({
+                    id: 7,
+                    email: 'player@example.com',
+                    profile: null,
+                    identityDocuments: null,
+                }),
+                update: async (args) => {
+                    updateArgs = args;
+                    return { id: 7, role: { name: 'user' }, categories: [] };
+                },
+            },
+        }),
+    });
+
+    await repository.updateProfile(7, { passwordHash: 'new-password-hash' });
+
+    assert.deepEqual(updateArgs.data, {
+        passwordHash: 'new-password-hash',
+        authVersion: { increment: 1 },
+    });
+});
+
 test('lists player rows with cumulative points and identity-review status', async () => {
     let userQuery;
     let pointQuery;

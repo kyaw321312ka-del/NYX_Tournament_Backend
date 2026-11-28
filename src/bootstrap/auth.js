@@ -1,5 +1,8 @@
 const RegisterUser = require('../modules/auth/application/use-cases/RegisterUser');
 const VerifyEmailOtp = require('../modules/auth/application/use-cases/VerifyEmailOtp');
+const RequestPasswordReset = require('../modules/auth/application/use-cases/RequestPasswordReset');
+const VerifyPasswordResetOtp = require('../modules/auth/application/use-cases/VerifyPasswordResetOtp');
+const ResetPassword = require('../modules/auth/application/use-cases/ResetPassword');
 const LoginUser = require('../modules/auth/application/use-cases/LoginUser');
 const OtpService = require('../modules/auth/domain/services/OtpService');
 const PrismaAuthRepository = require('../modules/auth/infrastructure/repositories/PrismaAuthRepository');
@@ -38,6 +41,20 @@ function createAuthModule({ prisma }) {
             tokenService,
             profileImageStorage,
             identityDocumentStorage,
+        }),
+        requestPasswordReset: new RequestPasswordReset({
+            authRepository,
+            otpService,
+            emailOtpSender: new EmailOtpSender(),
+        }),
+        verifyPasswordResetOtp: new VerifyPasswordResetOtp({
+            authRepository,
+            otpService,
+        }),
+        resetPassword: new ResetPassword({
+            authRepository,
+            passwordHasher,
+            otpService,
         }),
         loginUser: new LoginUser({ authRepository, passwordHasher, tokenService }),
         authRepository,

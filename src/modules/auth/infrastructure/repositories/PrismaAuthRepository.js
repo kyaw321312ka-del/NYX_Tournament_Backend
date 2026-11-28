@@ -152,6 +152,89 @@ class PrismaAuthRepository extends AuthRepository {
       return user;
     });
   }
+
+  async savePasswordResetRequest(userId, data) {
+    return this.prisma.passwordResetRequest.upsert({
+      where: { userId },
+      create: {
+        userId,
+        otpHash: data.otpHash,
+        otpExpiresAt: data.otpExpiresAt,
+      },
+      update: {
+        otpHash: data.otpHash,
+        otpExpiresAt: data.otpExpiresAt,
+        attempts: 0,
+        resetTokenHash: null,
+        resetTokenExpiresAt: null,
+      },
+    });
+  }
+
+  async findPasswordResetRequest(userId) {
+    return this.prisma.passwordResetRequest.findUnique({ where: { userId } });
+  }
+
+  async incrementPasswordResetAttempts(id) {
+    return this.prisma.passwordResetRequest.updateMany({
+      where: { id, attempts: { lt: 5 }, otpHash: { not: null } },
+      data: { attempts: { increment: 1 } },
+    });
+  }
+
+  async verifyPasswordResetOtp(id, data) {
+    const result = await this.prisma.passwordResetRequest.updateMany({
+      where: {
+        id,
+        otpHash: data.otpHash,
+        attempts: { lt: 5 },
+        otpExpiresAt: { gt: data.now },
+      },
+      data: {
+        otpHash: null,
+        otpExpiresAt: null,
+        resetTokenHash: data.resetTokenHash,
+        resetTokenExpiresAt: data.resetTokenExpiresAt,
+      },
+    });
+    return result.count === 1;
+  }
+
+  async completePasswordReset(resetTokenHash, passwordHash, now) {
+    return this.prisma.$transaction(async (transaction) => {
+      const request = await transaction.passwordResetRequest.findFirst({
+        where: {
+          resetTokenHash,
+          resetTokenExpiresAt: { gt: now },
+        },
+        select: { userId: true },
+      });
+      if (!request) return false;
+
+      const claimed = await transaction.passwordResetRequest.updateMany({
+        where: {
+          userId: request.userId,
+          resetTokenHash,
+          resetTokenExpiresAt: { gt: now },
+        },
+        data: {
+          resetTokenHash: null,
+          resetTokenExpiresAt: null,
+        },
+      });
+      if (claimed.count !== 1) return false;
+
+      await transaction.user.update({
+        where: { id: request.userId },
+        data: {
+          passwordHash,
+          authVersion: { increment: 1 },
+        },
+      });
+      await transaction.passwordResetRequest.delete({ where: { userId: request.userId } });
+      return true;
+    });
+  }
 }
 
 module.exports = PrismaAuthRepository;

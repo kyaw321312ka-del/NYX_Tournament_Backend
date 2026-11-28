@@ -13,12 +13,17 @@ All routes are under `/api/auth`:
 | `GET` | `/categories` | List player categories available during registration |
 | `POST` | `/register` | Create a pending registration and email a six-digit code |
 | `POST` | `/verify-email` | Verify the code, create the account with the `user` role, and return a bearer token |
+| `POST` | `/forgot-password` | Request a password-reset code |
+| `POST` | `/verify-reset-otp` | Verify the reset code and receive a short-lived reset token |
+| `POST` | `/reset-password` | Set a new password using the reset token |
 | `POST` | `/login` | Sign in with a verified account and return a bearer token |
 | `GET` | `/me` | Return the current account; requires `Authorization: Bearer <token>` |
 
 `GET /api/auth/me` returns the authenticated account's contact and profile
 fields, selected player categories, and identity-document upload/verification
 status. It does not expose private document filenames or password hashes.
+Changing a password through the profile endpoint invalidates existing access
+tokens; the user must sign in again.
 
 Update the current player's profile with `PATCH /api/users/me`, for example
 with JSON body `{"clubName":"Yangon Badminton Club","address":"Yangon"}`.
@@ -65,6 +70,59 @@ Verification accepts `{ "email", "otp" }`. Login accepts `{ "email",
 keyed hashes, expire after ten minutes, and allow at most five attempts.
 Access tokens use HS256 and expire after one hour. Auth endpoints are
 rate-limited per IP.
+
+### Forgot password
+
+Request a reset code:
+
+```http
+POST /api/auth/forgot-password
+Content-Type: application/json
+```
+
+```json
+{ "email": "player@example.com" }
+```
+
+The endpoint responds with `202 Accepted` and a generic message, whether or
+not the address belongs to a verified account. For eligible accounts, a
+six-digit code is sent by email. The keyed OTP hash is stored for five minutes,
+and verification is limited to five attempts.
+
+Verify the code:
+
+```http
+POST /api/auth/verify-reset-otp
+Content-Type: application/json
+```
+
+```json
+{ "email": "player@example.com", "otp": "123456" }
+```
+
+A successful response contains a random, single-use `resetToken` and
+`expiresIn` (600 seconds). The OTP is consumed during verification; the reset
+token hash, rather than its raw value, is stored.
+
+Set the new password:
+
+```http
+POST /api/auth/reset-password
+Content-Type: application/json
+```
+
+```json
+{
+  "resetToken": "<reset-token-from-otp-verification>",
+  "newPassword": "NewSecurePassword123!"
+}
+```
+
+The password is bcrypt-hashed. The reset token is consumed atomically with the
+password update, so it cannot be reused. Password reset increments the user's
+authentication version, invalidating their existing access tokens; the user
+must sign in again. Passwords must be at least 8 characters and no more than
+72 UTF-8 bytes.
 
 Fetch the available categories before registration with
 `GET /api/auth/categories`; each item includes `id`, `categoryCode`, `name`, and

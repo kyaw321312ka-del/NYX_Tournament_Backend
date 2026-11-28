@@ -231,6 +231,9 @@ class PrismaUserRepository {
             for (const field of ['name', 'phno', 'passwordHash']) {
                 if (data[field] !== undefined) updateData[field] = data[field];
             }
+            if (data.passwordHash !== undefined) {
+                updateData.authVersion = { increment: 1 };
+            }
 
             const profileData = {};
             for (const field of ['clubName', 'address', 'gender', 'birthday', 'profileImageUrl']) {

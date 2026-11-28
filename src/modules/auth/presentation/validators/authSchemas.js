@@ -59,4 +59,21 @@ const login = z.object({
   ),
 });
 
-module.exports = { register, verifyEmail, login };
+const forgotPassword = z.object({ email: emailSchema });
+const verifyPasswordResetOtp = z.object({
+  email: emailSchema,
+  otp: z.string().regex(/^\d{6}$/, 'Verification code must contain exactly 6 digits.'),
+});
+const resetPassword = z.object({
+  resetToken: z.string().min(43).max(128),
+  newPassword: passwordSchema,
+});
+
+module.exports = {
+  register,
+  verifyEmail,
+  login,
+  forgotPassword,
+  verifyPasswordResetOtp,
+  resetPassword,
+};

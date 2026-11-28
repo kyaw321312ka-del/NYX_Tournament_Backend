@@ -4,6 +4,9 @@ const User = require('../../domain/entities/User');
 function createAuthController({
   registerUser,
   verifyEmailOtp,
+  requestPasswordReset,
+  verifyPasswordResetOtp,
+  resetPassword,
   loginUser,
   authRepository,
   tokenRevocationRepository,
@@ -22,6 +25,33 @@ function createAuthController({
       try {
         const result = await verifyEmailOtp.execute(req.validatedBody);
         return res.status(200).json({ success: true, data: result });
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async forgotPassword(req, res, next) {
+      try {
+        const result = await requestPasswordReset.execute(req.validatedBody);
+        return res.status(202).json({ success: true, message: result.message });
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async verifyPasswordReset(req, res, next) {
+      try {
+        const result = await verifyPasswordResetOtp.execute(req.validatedBody);
+        return res.status(200).json({ success: true, data: result });
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async resetPassword(req, res, next) {
+      try {
+        const result = await resetPassword.execute(req.validatedBody);
+        return res.status(200).json({ success: true, message: result.message });
       } catch (error) {
         return next(error);
       }

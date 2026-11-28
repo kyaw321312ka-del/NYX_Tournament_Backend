@@ -38,6 +38,26 @@ class AuthRepository {
     async completePendingRegistration() {
         throw new Error('AuthRepository.completePendingRegistration must be implemented');
     }
+
+    async savePasswordResetRequest() {
+        throw new Error('AuthRepository.savePasswordResetRequest must be implemented');
+    }
+
+    async findPasswordResetRequest() {
+        throw new Error('AuthRepository.findPasswordResetRequest must be implemented');
+    }
+
+    async incrementPasswordResetAttempts() {
+        throw new Error('AuthRepository.incrementPasswordResetAttempts must be implemented');
+    }
+
+    async verifyPasswordResetOtp() {
+        throw new Error('AuthRepository.verifyPasswordResetOtp must be implemented');
+    }
+
+    async completePasswordReset() {
+        throw new Error('AuthRepository.completePasswordReset must be implemented');
+    }
 }
 
 module.exports = AuthRepository;
