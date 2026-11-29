@@ -1,9 +1,11 @@
 # In-app notifications
 
-All notification endpoints require `Authorization: Bearer <access-token>` and
-operate only on the authenticated user's notifications. Notifications are
-created by trusted backend business workflows; there is no public create
-endpoint.
+All notification endpoints require `Authorization: Bearer <access-token>`.
+Both **player/user** and **administrator** accounts can access their own
+notifications. Administrators must never receive or manage a player's
+records; notification rows are always scoped to the authenticated user's ID.
+Notifications are created only by trusted backend business workflows; there is
+no public create endpoint.
 
 | Method | Path | Purpose |
 | --- | --- | --- |

@@ -26,6 +26,12 @@ points. Administrators supply the points; the backend does not hardcode
 placement awards.
 Tournament titles must be unique across the site. Creating a tournament or
 renaming a draft to an existing title returns `409 Conflict`.
+
+Public tournament browsing (`GET /api/tournaments` and
+`GET /api/tournaments/:id`) is intentionally available to everyone, including
+authenticated administrators. Public access does not turn an admin into a
+player or allow tournament registration. Creating, editing, publishing,
+unpublishing, and deleting tournaments remains admin-only.
 Unpublishing changes its status to `unpublished`, removes it from public
 listings. Draft and unpublished tournaments can be edited; published
 tournaments are locked against edits. The owner can republish an unpublished

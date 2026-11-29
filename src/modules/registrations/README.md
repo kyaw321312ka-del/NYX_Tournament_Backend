@@ -1,7 +1,9 @@
 # Tournament registrations
 
 All registration endpoints except `GET /api/registrations/statuses` require a
-bearer access token.
+bearer access token and the authenticated account must have the `user`/player
+role. Administrators are blocked from creating registrations, partner
+invitations, and other player-only registration actions with `403 Forbidden`.
 
 ## Singles
 

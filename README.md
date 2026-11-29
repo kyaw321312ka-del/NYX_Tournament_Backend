@@ -156,7 +156,8 @@ stored bearer token.
 
 ## In-app notifications
 
-Authenticated users can list and manage their notifications at
+Authenticated player and administrator accounts can list and manage their own
+notifications at
 `/api/notifications`. The API supports unread counts, marking one or all as
 read, and deleting a notification; users can access only their own records.
 Notifications are produced by backend business events (currently payment

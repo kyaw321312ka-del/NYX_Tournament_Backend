@@ -6,7 +6,7 @@ const { once } = require('node:events');
 const createNotificationRouter = require('./notificationRoutes');
 const schemas = require('../validators/notificationSchemas');
 
-test('protects notification endpoints and scopes controller requests to authenticated user', async (t) => {
+test('allows authenticated player and administrator accounts and scopes notifications to the user', async (t) => {
     const calls = [];
     const app = express();
     app.use('/api/notifications', createNotificationRouter({
@@ -57,7 +57,6 @@ test('protects notification endpoints and scopes controller requests to authenti
     assert.equal((await fetch(`${base}/read-all`, { method: 'PATCH' })).status, 200);
     assert.equal((await fetch(`${base}/4`, { method: 'DELETE' })).status, 204);
     assert.equal((await fetch(`${base}/bad/read`, { method: 'PATCH' })).status, 400);
-
     assert.equal(calls.filter(([name]) => name === 'authenticate').length, 6);
     assert.deepEqual(calls.find(([name]) => name === 'list'), [
         'list',
