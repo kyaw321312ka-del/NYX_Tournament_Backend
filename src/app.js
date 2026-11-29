@@ -12,6 +12,7 @@ const createPaymentModule = require('./bootstrap/payments');
 const createUserModule = require('./bootstrap/users');
 const createDrawModule = require('./bootstrap/draws');
 const createContactSupportModule = require('./bootstrap/contactSupport');
+const createNotificationModule = require('./bootstrap/notifications');
 const createCorsMiddleware = require('./shared/middleware/configureCors');
 const errorHandler = require('./shared/middleware/errorHandler');
 const notFound = require('./shared/middleware/notFound');
@@ -20,6 +21,10 @@ const app = express();
 // Passenger forwards requests through one trusted proxy.
 app.set('trust proxy', 1);
 const authModule = createAuthModule({ prisma });
+const notificationModule = createNotificationModule({
+    prisma,
+    authenticate: authModule.authenticate,
+});
 const tournamentRoutes = createTournamentModule({
     prisma,
     authenticate: authModule.authenticate,
@@ -39,6 +44,7 @@ const paymentMethodRoutes = createPaymentMethodModule({
 const paymentRoutes = createPaymentModule({
     prisma,
     authenticate: authModule.authenticate,
+    notificationService: notificationModule.notificationService,
 });
 const userModule = createUserModule({
     prisma,
@@ -80,6 +86,7 @@ app.use('/api', paymentMethodRoutes);
 app.use('/api', paymentRoutes);
 app.use('/api/users', userModule.userRoutes);
 app.use('/api', userModule.adminUserRoutes);
+app.use('/api/notifications', notificationModule.routes);
 app.use('/api', drawRoutes);
 app.use('/api', contactSupportRoutes);
 

@@ -22,8 +22,9 @@ const paymentInclude = {
 };
 
 class PrismaTournamentPaymentRepository {
-    constructor(prisma) {
+    constructor(prisma, notificationService) {
         this.prisma = prisma;
+        this.notificationService = notificationService;
     }
 
     async submit({ userId, registrationId, paymentMethodId, proofImageUrl, transactionReference }) {
@@ -177,7 +178,14 @@ class PrismaTournamentPaymentRepository {
 
             const payment = await transaction.tournamentPayment.findUnique({
                 where: { id },
-                include: { registration: { include: { status: { select: { name: true } } } } },
+                include: {
+                    registration: {
+                        include: {
+                            status: { select: { name: true } },
+                            members: { select: { userId: true } },
+                        },
+                    },
+                },
             });
             if (payment.status !== 'submitted') {
                 throw new PaymentError(409, 'Only submitted payments can be reviewed.');
@@ -210,7 +218,7 @@ class PrismaTournamentPaymentRepository {
                 });
             }
 
-            return transaction.tournamentPayment.update({
+            const reviewedPayment = await transaction.tournamentPayment.update({
                 where: { id },
                 data: {
                     status: decision === 'approve' ? 'paid' : 'rejected',
@@ -220,6 +228,28 @@ class PrismaTournamentPaymentRepository {
                 },
                 include: paymentInclude,
             });
+            const recipientIds = new Set([
+                payment.registration.registeredBy,
+                ...(payment.registration.members ?? []).map(({ userId }) => userId),
+            ]);
+            const notification = {
+                title: decision === 'approve' ? 'Payment approved' : 'Payment rejected',
+                message: decision === 'approve'
+                    ? 'Your tournament registration payment has been approved.'
+                    : `Your tournament registration payment was rejected.${rejectionReason ? ` Reason: ${rejectionReason}` : ''}`,
+                type: 'PAYMENT',
+                relatedEntityType: 'TOURNAMENT_PAYMENT',
+                relatedEntityId: id,
+            };
+            for (const userId of recipientIds) {
+                if (userId) {
+                    await this.notificationService.create(transaction, {
+                        userId,
+                        ...notification,
+                    });
+                }
+            }
+            return reviewedPayment;
         }, { isolationLevel: 'Serializable' });
 
         return TournamentPayment.fromRecord(result);

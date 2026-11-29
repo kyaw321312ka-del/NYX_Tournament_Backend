@@ -109,6 +109,7 @@ model User {
   paymentsVerified           TournamentPayment[]            @relation("PaymentVerifier")
   pendingEmailChange         PendingEmailChange?
   passwordResetRequest       PasswordResetRequest?
+  notifications              Notification[]
 
   @@index([roleId])
   @@map("users")
@@ -202,6 +203,24 @@ model PasswordResetRequest {
   @@index([otpExpiresAt])
   @@index([resetTokenExpiresAt])
   @@map("password_reset_requests")
+}
+
+model Notification {
+  id                Int       @id @default(autoincrement())
+  userId            Int       @map("user_id")
+  title             String    @db.VarChar(150)
+  message           String    @db.VarChar(1000)
+  type              String    @db.VarChar(40)
+  relatedEntityType String?   @map("related_entity_type") @db.VarChar(50)
+  relatedEntityId   Int?      @map("related_entity_id")
+  readAt            DateTime? @map("read_at") @db.Timestamp(0)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("notifications")
 }
 
 model RevokedAccessToken {

@@ -153,3 +153,12 @@ requests do not reveal whether an email address is registered.
 Logout with `POST /api/auth/logout` and the current bearer token. The API
 revokes that access token immediately; the client should also remove its
 stored bearer token.
+
+## In-app notifications
+
+Authenticated users can list and manage their notifications at
+`/api/notifications`. The API supports unread counts, marking one or all as
+read, and deleting a notification; users can access only their own records.
+Notifications are produced by backend business events (currently payment
+approval and rejection), rather than client-created requests. See the
+[notification API documentation](./src/modules/notifications/README.md).

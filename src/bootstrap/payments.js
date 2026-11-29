@@ -7,9 +7,9 @@ const paymentSchemas = require('../modules/payments/presentation/validators/paym
 const createRequireAdmin = require('../shared/middleware/requireAdmin');
 const createRequirePlayer = require('../shared/middleware/requirePlayer');
 
-function createPaymentModule({ prisma, authenticate }) {
+function createPaymentModule({ prisma, authenticate, notificationService }) {
     const tournamentPayments = new TournamentPayments({
-        paymentRepository: new PrismaTournamentPaymentRepository(prisma),
+        paymentRepository: new PrismaTournamentPaymentRepository(prisma, notificationService),
         proofStorage: new LocalPaymentProofStorage(),
     });
 

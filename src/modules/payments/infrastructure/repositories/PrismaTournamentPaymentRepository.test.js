@@ -185,7 +185,7 @@ test('rejects inactive payment methods before creating a payment', async () => {
 });
 
 function createReviewRepository({ payment = paymentRecord(), previouslyPaid = null } = {}) {
-    const calls = { registrationUpdate: [], paymentUpdate: [], locks: 0 };
+    const calls = { registrationUpdate: [], paymentUpdate: [], notifications: [], locks: 0 };
     const transaction = {
         $queryRaw: async () => {
             calls.locks += 1;
@@ -213,6 +213,8 @@ function createReviewRepository({ payment = paymentRecord(), previouslyPaid = nu
     };
     const repository = new PrismaTournamentPaymentRepository({
         $transaction: async (callback) => callback(transaction),
+    }, {
+        create: async (_transaction, notification) => calls.notifications.push(notification),
     });
     return { repository, calls };
 }
@@ -233,6 +235,14 @@ test('approval marks payment paid and registration confirmed in the same transac
     }]);
     assert.equal(calls.paymentUpdate[0].data.status, 'paid');
     assert.equal(calls.paymentUpdate[0].data.verifiedBy, 1);
+    assert.deepEqual(calls.notifications, [{
+        userId: 5,
+        title: 'Payment approved',
+        message: 'Your tournament registration payment has been approved.',
+        type: 'PAYMENT',
+        relatedEntityType: 'TOURNAMENT_PAYMENT',
+        relatedEntityId: 11,
+    }]);
 });
 
 test('rejection records reason and reviewer without confirming registration', async () => {
@@ -248,6 +258,26 @@ test('rejection records reason and reviewer without confirming registration', as
     assert.equal(payment.rejectionReason, 'Amount does not match.');
     assert.equal(calls.registrationUpdate.length, 0);
     assert.equal(calls.paymentUpdate[0].data.verifiedBy, 1);
+    assert.equal(calls.notifications.length, 1);
+    assert.equal(calls.notifications[0].title, 'Payment rejected');
+    assert.match(calls.notifications[0].message, /Amount does not match/);
+});
+
+test('notifies all distinct registration participants in the payment transaction', async () => {
+    const payment = paymentRecord({
+        registration: {
+            ...paymentRecord().registration,
+            members: [{ userId: 5 }, { userId: 8 }],
+        },
+    });
+    const { repository, calls } = createReviewRepository({ payment });
+
+    await repository.review({ adminId: 1, paymentId: 11, decision: 'approve' });
+
+    assert.deepEqual(calls.notifications.map(({ userId }) => userId), [5, 8]);
+    assert.equal(calls.notifications.every(({ type, relatedEntityId }) => (
+        type === 'PAYMENT' && relatedEntityId === 11
+    )), true);
 });
 
 test('prevents a second payment from being approved for the same registration', async () => {
