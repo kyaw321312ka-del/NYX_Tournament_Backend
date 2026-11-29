@@ -9,6 +9,7 @@ const DeleteTournament = require('../modules/tournaments/application/use-cases/D
 const LocalTournamentBannerStorage = require('../modules/tournaments/infrastructure/services/LocalTournamentBannerStorage');
 const createTournamentController = require('../modules/tournaments/presentation/controllers/TournamentController');
 const createTournamentRouter = require('../modules/tournaments/presentation/routes/tournamentRoutes');
+const createAdminTournamentRouter = require('../modules/tournaments/presentation/routes/adminTournamentRoutes');
 const tournamentSchemas = require('../modules/tournaments/presentation/validators/tournamentSchemas');
 const createRequireAdmin = require('../shared/middleware/requireAdmin');
 const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
@@ -26,13 +27,23 @@ function createTournamentModule({ prisma, authenticate }) {
         deleteTournament: new DeleteTournament({ tournamentRepository }),
     });
 
-    return createTournamentRouter({
-        controller,
-        schemas: tournamentSchemas,
-        authenticate,
-        requireAdmin: createRequireAdmin(prisma),
-        optionalAuthenticate: createBlockAdminFromPublic(prisma, authenticate),
-    });
+    const requireAdmin = createRequireAdmin(prisma);
+
+    return {
+        routes: createTournamentRouter({
+            controller,
+            schemas: tournamentSchemas,
+            authenticate,
+            requireAdmin,
+            optionalAuthenticate: createBlockAdminFromPublic(prisma, authenticate),
+        }),
+        adminRoutes: createAdminTournamentRouter({
+            controller,
+            schemas: tournamentSchemas,
+            authenticate,
+            requireAdmin,
+        }),
+    };
 }
 
 module.exports = createTournamentModule;

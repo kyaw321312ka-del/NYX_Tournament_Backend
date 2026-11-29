@@ -6,8 +6,9 @@ function createPaymentMethodController({ managePaymentMethods }) {
     return {
         async create(req, res, next) {
             try {
+                const { qrImage: _qrImage, ...input } = req.validatedBody;
                 return res.status(201).json(present(
-                    await managePaymentMethods.create(req.validatedBody),
+                    await managePaymentMethods.create(input, req.file),
                 ));
             } catch (error) {
                 return next(error);
@@ -50,8 +51,13 @@ function createPaymentMethodController({ managePaymentMethods }) {
 
         async update(req, res, next) {
             try {
+                const { qrImage: _qrImage, ...input } = req.validatedBody;
                 return res.status(200).json(present(
-                    await managePaymentMethods.update(req.validatedParams.id, req.validatedBody),
+                    await managePaymentMethods.update(
+                        req.validatedParams.id,
+                        input,
+                        req.file,
+                    ),
                 ));
             } catch (error) {
                 return next(error);

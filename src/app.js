@@ -77,9 +77,18 @@ app.use(
         maxAge: '1d',
     }),
 );
+app.use(
+    '/uploads/payment-method-qrs',
+    express.static(path.resolve(__dirname, '..', 'uploads', 'payment-method-qrs'), {
+        dotfiles: 'deny',
+        index: false,
+        maxAge: '1d',
+    }),
+);
 app.use('/api/auth', authModule.routes);
 app.use('/auth', authModule.routes);
-app.use('/api/tournaments', tournamentRoutes);
+app.use('/api/tournaments', tournamentRoutes.routes);
+app.use('/api/admin/tournaments', tournamentRoutes.adminRoutes);
 app.use('/api', ageGroupRoutes);
 app.use('/api/registrations', registrationRoutes);
 app.use('/api', paymentMethodRoutes);

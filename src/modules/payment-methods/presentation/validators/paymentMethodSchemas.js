@@ -12,12 +12,14 @@ const createPaymentMethodSchema = z.object({
     paymentMethodName,
     accountName,
     accountNumber,
+    qrImage: z.literal(true).optional(),
 });
 
 const updatePaymentMethodSchema = z.object({
     paymentMethodName: paymentMethodName.optional(),
     accountName: accountName.optional(),
     accountNumber: accountNumber.optional(),
+    qrImage: z.literal(true).optional(),
 }).refine((value) => Object.keys(value).length > 0, 'At least one field must be provided.');
 
 const setPaymentMethodStatusSchema = z.object({

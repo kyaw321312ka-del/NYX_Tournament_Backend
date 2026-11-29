@@ -46,6 +46,28 @@ function createTournamentController({
             }
         },
 
+        async listAdmin(req, res, next) {
+            try {
+                const result = await listTournaments.executeAdmin(req.validatedQuery);
+                return res.status(200).json({
+                    success: true,
+                    data: result.items.map((item) => item.toJSON()),
+                    pagination: result.pagination,
+                });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
+        async getAdmin(req, res, next) {
+            try {
+                const tournament = await getTournament.executeAdmin(req.validatedParams.id);
+                return res.status(200).json({ success: true, data: tournament.toJSON() });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
         async update(req, res, next) {
             try {
                 const tournament = await updateTournament.execute(

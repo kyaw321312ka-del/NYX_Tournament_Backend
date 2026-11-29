@@ -33,6 +33,12 @@ anonymous visitors and authenticated players. An authenticated administrator
 is rejected with `403` on public player routes. Public access does not turn an
 admin into a player or allow tournament registration. Creating, editing,
 publishing, unpublishing, and deleting tournaments remains admin-only.
+
+Administrators can view all tournaments, including drafts and unpublished
+tournaments, using these admin-only endpoints:
+
+- `GET /api/admin/tournaments?page=1&pageSize=20` lists every tournament.
+- `GET /api/admin/tournaments/:id` retrieves any tournament by ID.
 Unpublishing changes its status to `unpublished`, removes it from public
 listings. Draft and unpublished tournaments can be edited; published
 tournaments are locked against edits. The owner can republish an unpublished

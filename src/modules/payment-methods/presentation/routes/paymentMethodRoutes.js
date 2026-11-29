@@ -1,5 +1,6 @@
 const express = require('express');
 const validate = require('../../../../shared/middleware/validateRequest');
+const parsePaymentMethodQr = require('../middleware/parsePaymentMethodQr');
 
 function createPaymentMethodRouter({
     controller,
@@ -15,6 +16,7 @@ function createPaymentMethodRouter({
         '/admin/payment-methods',
         authenticate,
         requireAdmin,
+        parsePaymentMethodQr,
         validate(schemas.createPaymentMethodSchema),
         controller.create,
     );
@@ -30,6 +32,7 @@ function createPaymentMethodRouter({
         '/admin/payment-methods/:id',
         authenticate,
         requireAdmin,
+        parsePaymentMethodQr,
         validate(schemas.paymentMethodIdSchema, 'params'),
         validate(schemas.updatePaymentMethodSchema),
         controller.update,

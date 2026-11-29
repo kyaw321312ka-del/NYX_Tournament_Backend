@@ -18,6 +18,10 @@ test('validates and normalizes payment method details', () => {
         accountName: 'NYX Tournament',
         accountNumber: '09XXXXXXXXX',
     });
+    assert.equal(createPaymentMethodSchema.safeParse({
+        ...validMethod,
+        qrImage: true,
+    }).success, true);
 });
 
 test('requires a value to update and validates activation state', () => {

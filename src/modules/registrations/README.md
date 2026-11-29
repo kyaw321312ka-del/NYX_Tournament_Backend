@@ -123,12 +123,24 @@ Authenticated players can list active transfer destinations with
 `/api/admin/payment-methods`:
 
 - `POST /api/admin/payment-methods` creates a method with `paymentMethodName`,
-  `accountName`, and `accountNumber`.
+  `accountName`, and `accountNumber`. Optionally attach a QR image using the
+  `qrImage` multipart file field.
 - `GET /api/admin/payment-methods` lists all methods, including inactive ones.
 - `GET /api/admin/payment-methods/:id` retrieves one method.
-- `PATCH /api/admin/payment-methods/:id` updates supplied account details.
+- `PATCH /api/admin/payment-methods/:id` updates supplied account details and
+  can replace its QR image using the `qrImage` multipart file field.
 - `PATCH /api/admin/payment-methods/:id/status` activates or deactivates an
   account with `{"isActive":false}`.
+
+  To upload a QR image from the device, send `multipart/form-data` to the create
+  or update endpoint. Include `paymentMethodName`, `accountName`, and
+  `accountNumber` as text fields when creating; updates need only the fields
+  being changed. Attach the image as `qrImage` (JPEG, PNG, or WebP, up to 5 MB).
+  The response includes `qrImageUrl`, which players receive from
+  `GET /api/payment-methods` and can display next to the transfer details. The
+  image URL is publicly served under `/uploads/payment-method-qrs/`. Existing
+  JSON requests without an image remain supported. Replacing an image removes
+  the previous stored file after the method update succeeds.
 
 Payment methods are never deleted. Payments retain a snapshot of the method
 name and recipient account details used at submission time, even if the

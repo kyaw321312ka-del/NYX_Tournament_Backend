@@ -13,6 +13,7 @@ class PaymentMethod {
             paymentMethodName: this.paymentMethodName,
             accountName: this.accountName,
             accountNumber: this.accountNumber,
+            qrImageUrl: this.qrImageUrl ?? null,
             isActive: this.isActive,
             createdAt: this.createdAt,
             updatedAt: this.updatedAt,

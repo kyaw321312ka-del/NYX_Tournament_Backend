@@ -229,6 +229,22 @@ class PrismaTournamentRepository extends TournamentRepository {
         };
     }
 
+    async listAll({ page, pageSize }) {
+        const [records, total] = await this.prisma.$transaction([
+            this.prisma.tournament.findMany({
+                orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+                skip: (page - 1) * pageSize,
+                take: pageSize,
+                include: tournamentInclude,
+            }),
+            this.prisma.tournament.count(),
+        ]);
+        return {
+            items: records.map(Tournament.fromRecord),
+            pagination: { page, pageSize, total, pageCount: Math.ceil(total / pageSize) },
+        };
+    }
+
     async updateOwned(id, userId, data) {
         const existing = await this.prisma.tournament.findFirst({
             where: { id, createdBy: userId },

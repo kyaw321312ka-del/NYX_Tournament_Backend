@@ -16,6 +16,14 @@ class GetTournament {
         }
         return tournament;
     }
+
+    async executeAdmin(id) {
+        const tournament = await this.tournamentRepository.findById(id);
+        if (!tournament) {
+            throw new TournamentError(404, 'Tournament not found.');
+        }
+        return tournament;
+    }
 }
 
 module.exports = GetTournament;

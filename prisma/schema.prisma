@@ -61,6 +61,7 @@ model PaymentMethod {
   paymentMethodName String   @map("payment_method_name") @db.VarChar(100)
   accountName       String   @map("account_name") @db.VarChar(150)
   accountNumber     String   @map("account_number") @db.VarChar(100)
+  qrImageUrl        String?  @map("qr_image_url") @db.VarChar(2048)
   isActive          Boolean  @default(true) @map("is_active")
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
