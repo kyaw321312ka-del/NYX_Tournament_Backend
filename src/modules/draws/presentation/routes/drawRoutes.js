@@ -1,7 +1,7 @@
 const express = require('express');
 const validate = require('../../../../shared/middleware/validateRequest');
 
-function createDrawRouter({ controller, schemas, authenticate, requireAdmin }) {
+function createDrawRouter({ controller, schemas, authenticate, requireAdmin, optionalAuthenticate = (_req, _res, next) => next() }) {
     const router = express.Router();
 
     router.get('/draw-configurations/options', controller.listConfigurationOptions);
@@ -20,11 +20,13 @@ function createDrawRouter({ controller, schemas, authenticate, requireAdmin }) {
     );
     router.get(
         '/tournament-categories/:categoryId/draw',
+        optionalAuthenticate,
         validate(schemas.categoryIdSchema, 'params'),
         controller.getPublishedDraw,
     );
     router.get(
         '/tournament-categories/:categoryId/leaderboard',
+        optionalAuthenticate,
         validate(schemas.categoryIdSchema, 'params'),
         controller.getCategoryLeaderboard,
     );

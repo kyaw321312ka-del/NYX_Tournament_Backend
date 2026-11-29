@@ -11,6 +11,7 @@ const createTournamentController = require('../modules/tournaments/presentation/
 const createTournamentRouter = require('../modules/tournaments/presentation/routes/tournamentRoutes');
 const tournamentSchemas = require('../modules/tournaments/presentation/validators/tournamentSchemas');
 const createRequireAdmin = require('../shared/middleware/requireAdmin');
+const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
 
 function createTournamentModule({ prisma, authenticate }) {
     const tournamentRepository = new PrismaTournamentRepository(prisma);
@@ -30,10 +31,7 @@ function createTournamentModule({ prisma, authenticate }) {
         schemas: tournamentSchemas,
         authenticate,
         requireAdmin: createRequireAdmin(prisma),
-        optionalAuthenticate(req, res, next) {
-            if (!req.get('authorization')) return next();
-            return authenticate(req, res, next);
-        },
+        optionalAuthenticate: createBlockAdminFromPublic(prisma, authenticate),
     });
 }
 

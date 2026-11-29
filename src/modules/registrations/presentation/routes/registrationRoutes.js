@@ -1,10 +1,10 @@
 const express = require('express');
 const validate = require('../../../../shared/middleware/validateRequest');
 
-function createRegistrationRouter({ controller, schemas, authenticate, requirePlayer }) {
+function createRegistrationRouter({ controller, schemas, authenticate, requirePlayer, optionalAuthenticate = (_req, _res, next) => next() }) {
     const router = express.Router();
 
-    router.get('/statuses', controller.listStatuses);
+    router.get('/statuses', optionalAuthenticate, controller.listStatuses);
     router.get('/mine', authenticate, requirePlayer, validate(schemas.listMyRegistrationsSchema, 'query'), controller.listMine);
     router.post(
         '/partner-invitations',

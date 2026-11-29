@@ -5,6 +5,7 @@ const createDrawController = require('../modules/draws/presentation/controllers/
 const createDrawRouter = require('../modules/draws/presentation/routes/drawRoutes');
 const drawSchemas = require('../modules/draws/presentation/validators/drawSchemas');
 const createRequireAdmin = require('../shared/middleware/requireAdmin');
+const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
 
 function createDrawModule({ prisma, authenticate }) {
     const drawRepository = new PrismaTournamentDrawRepository(
@@ -19,6 +20,7 @@ function createDrawModule({ prisma, authenticate }) {
         schemas: drawSchemas,
         authenticate,
         requireAdmin: createRequireAdmin(prisma),
+        optionalAuthenticate: createBlockAdminFromPublic(prisma, authenticate),
     });
 }
 

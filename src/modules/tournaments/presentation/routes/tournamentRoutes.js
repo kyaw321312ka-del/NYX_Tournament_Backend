@@ -7,7 +7,7 @@ function createTournamentRouter({
     schemas,
     authenticate,
     requireAdmin,
-    optionalAuthenticate,
+    optionalAuthenticate = (_req, _res, next) => next(),
 }) {
     const router = express.Router();
 

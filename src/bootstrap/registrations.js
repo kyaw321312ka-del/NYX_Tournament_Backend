@@ -12,6 +12,7 @@ const createRegistrationController = require('../modules/registrations/presentat
 const createRegistrationRouter = require('../modules/registrations/presentation/routes/registrationRoutes');
 const registrationSchemas = require('../modules/registrations/presentation/validators/registrationSchemas');
 const createRequirePlayer = require('../shared/middleware/requirePlayer');
+const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
 
 function createRegistrationModule({ prisma, authenticate }) {
     const registrationRepository = new PrismaRegistrationRepository(prisma);
@@ -32,6 +33,7 @@ function createRegistrationModule({ prisma, authenticate }) {
         schemas: registrationSchemas,
         authenticate,
         requirePlayer: createRequirePlayer(prisma),
+        optionalAuthenticate: createBlockAdminFromPublic(prisma, authenticate),
     });
 }
 

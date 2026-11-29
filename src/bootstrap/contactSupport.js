@@ -4,6 +4,7 @@ const createContactSupportController = require('../modules/contact-support/prese
 const createContactSupportRouter = require('../modules/contact-support/presentation/contactSupportRoutes');
 const contactSupportSchemas = require('../modules/contact-support/presentation/contactSupportSchemas');
 const createRequireAdmin = require('../shared/middleware/requireAdmin');
+const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
 
 function createContactSupportModule({ prisma, authenticate }) {
     const controller = createContactSupportController({
@@ -17,6 +18,7 @@ function createContactSupportModule({ prisma, authenticate }) {
         schemas: contactSupportSchemas,
         authenticate,
         requireAdmin: createRequireAdmin(prisma),
+        optionalAuthenticate: createBlockAdminFromPublic(prisma, authenticate),
     });
 }
 

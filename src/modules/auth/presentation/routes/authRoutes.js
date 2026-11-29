@@ -70,7 +70,7 @@ function createRateLimiter(max, windowMs) {
   });
 }
 
-function createAuthRouter({ controller, schemas, authenticate }) {
+function createAuthRouter({ controller, schemas, authenticate, optionalAuthenticate = (_req, _res, next) => next() }) {
   const router = express.Router();
 
   router.post(
@@ -80,7 +80,7 @@ function createAuthRouter({ controller, schemas, authenticate }) {
     validate(schemas.register),
     controller.register,
   );
-  router.get('/categories', controller.listCategories);
+  router.get('/categories', optionalAuthenticate, controller.listCategories);
   router.post('/verify-email', createRateLimiter(10, 15 * 60 * 1000), validate(schemas.verifyEmail), controller.verifyEmail);
   router.post(
     '/forgot-password',

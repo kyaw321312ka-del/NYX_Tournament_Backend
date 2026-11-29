@@ -6,10 +6,11 @@ function createContactSupportRouter({
     schemas,
     authenticate,
     requireAdmin,
+    optionalAuthenticate = (_req, _res, next) => next(),
 }) {
     const router = express.Router();
 
-    router.get('/contact-support', controller.get);
+    router.get('/contact-support', optionalAuthenticate, controller.get);
     router.post(
         '/admin/contact-support',
         authenticate,

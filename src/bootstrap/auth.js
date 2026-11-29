@@ -16,6 +16,7 @@ const createAuthController = require('../modules/auth/presentation/controllers/A
 const createAuthenticate = require('../modules/auth/presentation/middleware/authenticate');
 const createAuthRouter = require('../modules/auth/presentation/routes/authRoutes');
 const authSchemas = require('../modules/auth/presentation/validators/authSchemas');
+const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
 
 function createAuthModule({ prisma }) {
     const authRepository = new PrismaAuthRepository(prisma);
@@ -66,6 +67,7 @@ function createAuthModule({ prisma }) {
             controller,
             schemas: authSchemas,
             authenticate,
+            optionalAuthenticate: createBlockAdminFromPublic(prisma, authenticate),
         }),
         authenticate,
     };

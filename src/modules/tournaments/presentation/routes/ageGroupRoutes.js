@@ -6,12 +6,14 @@ function createAgeGroupRouter({
     schemas,
     authenticate,
     requireAdmin,
+    optionalAuthenticate = (_req, _res, next) => next(),
 }) {
     const router = express.Router();
 
-    router.get('/age-groups', controller.list);
+    router.get('/age-groups', optionalAuthenticate, controller.list);
     router.get(
         '/age-groups/:id',
+        optionalAuthenticate,
         validate(schemas.ageGroupIdSchema, 'params'),
         controller.get,
     );
