@@ -27,6 +27,17 @@ function getUser(req, res) {
     });
 }
 
+function createGetMyProfileController(getMyProfile) {
+    return async function getMyProfileRequest(req, res, next) {
+        try {
+            const profile = await getMyProfile.execute(req.auth.userId);
+            return res.status(200).json({ success: true, data: profile });
+        } catch (error) {
+            return next(error);
+        }
+    };
+}
+
 function createUpdateProfileImageController(updatePlayerProfileImage) {
     return async function updateProfileImage(req, res, next) {
         try {
@@ -150,6 +161,7 @@ function createGetAdminIdentityDocumentController(getAdminIdentityDocument) {
 module.exports = {
     listUsers,
     getUser,
+    createGetMyProfileController,
     createUpdateProfileImageController,
     createUpdateIdentityDocumentsController,
     createUpdateProfileController,

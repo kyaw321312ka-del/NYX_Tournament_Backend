@@ -2,6 +2,35 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const PrismaUserRepository = require('./PrismaUserRepository');
 
+test('loads only the authenticated user account fields for their profile', async () => {
+    let query;
+    const user = {
+        id: 7,
+        name: 'Test Player',
+        role: { name: 'user' },
+        categories: [],
+    };
+    const repository = new PrismaUserRepository({
+        user: {
+            findUnique: async (args) => {
+                query = args;
+                return user;
+            },
+        },
+    });
+
+    const result = await repository.getAccountProfile('7');
+
+    assert.equal(result, user);
+    assert.equal(query.where.id, 7);
+    assert.equal(query.select.passwordHash, undefined);
+    assert.deepEqual(query.select.identityDocuments.select, {
+        frontImageUrl: true,
+        backImageUrl: true,
+        verificationStatus: true,
+    });
+});
+
 test('updates profile categories and returns replaced image references', async () => {
     let updateArgs;
     const prisma = {

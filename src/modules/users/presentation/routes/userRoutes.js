@@ -38,6 +38,7 @@ const parseProfileUpdate = multer({
 
 function createUserRouter({
     authenticate,
+    getMyProfile,
     updatePlayerProfileImage,
     updateIdentityDocuments,
     updateUserProfile,
@@ -115,6 +116,7 @@ function createUserRouter({
         });
     };
 
+    router.get('/me', authenticate, UserController.createGetMyProfileController(getMyProfile));
     router.patch(
         '/me',
         authenticate,

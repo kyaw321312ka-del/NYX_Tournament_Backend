@@ -4,6 +4,48 @@ const express = require('express');
 const { once } = require('node:events');
 const createUserRouter = require('./userRoutes');
 
+test('authenticated players can load their own profile at /me', async (t) => {
+    let profileUserId;
+    const app = express();
+    app.use('/api/users', createUserRouter({
+        authenticate(req, res, next) {
+            req.auth = { userId: 7 };
+            next();
+        },
+        requireAdmin(req, res, next) {
+            next();
+        },
+        getMyProfile: {
+            async execute(userId) {
+                profileUserId = userId;
+                return { id: userId, name: 'Test Player', email: 'player@example.com' };
+            },
+        },
+        updateUserProfile: { execute: async () => ({}) },
+        updatePlayerProfileImage: { execute: async () => ({}) },
+        updateIdentityDocuments: { execute: async () => ({}) },
+        verifyEmailChange: { execute: async () => ({}) },
+        reviewIdentityDocuments: { execute: async () => ({}) },
+    }));
+
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+    }));
+
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/users/me`, {
+        headers: { Authorization: 'Bearer test-token' },
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(profileUserId, 7);
+    assert.deepEqual(await response.json(), {
+        success: true,
+        data: { id: 7, name: 'Test Player', email: 'player@example.com' },
+    });
+});
+
 test('profile update accepts text fields, category IDs, and image uploads together', async (t) => {
     let update;
     const app = express();

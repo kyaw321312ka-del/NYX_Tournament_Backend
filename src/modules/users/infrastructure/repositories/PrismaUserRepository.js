@@ -5,6 +5,46 @@ class PrismaUserRepository {
         this.prisma = prisma;
     }
 
+    async getAccountProfile(userId) {
+        const user = await this.prisma.user.findUnique({
+            where: { id: Number(userId) },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                phno: true,
+                emailVerifiedAt: true,
+                createdAt: true,
+                updatedAt: true,
+                role: { select: { name: true } },
+                profile: true,
+                identityDocuments: {
+                    select: {
+                        frontImageUrl: true,
+                        backImageUrl: true,
+                        verificationStatus: true,
+                    },
+                },
+                categories: {
+                    select: {
+                        category: {
+                            select: {
+                                id: true,
+                                categoryCode: true,
+                                name: true,
+                                pairingType: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+        if (!user) {
+            throw new HttpError(404, 'User not found.');
+        }
+        return user;
+    }
+
     async listPlayers({ page, pageSize }) {
         const where = { role: { is: { name: 'user' } } };
         const [users, total] = await Promise.all([

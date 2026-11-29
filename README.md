@@ -96,6 +96,9 @@ The date cannot be in the future. Existing accounts without a birthday can
 continue using the API and add it through the profile update endpoint.
 
 Authenticated users can update their profile with `PATCH /api/users/me`.
+Load the signed-in account profile with `GET /api/users/me`; it returns the
+current user's profile, selected categories, and identity-document upload
+status. Both endpoints require the user's bearer token.
 Supported fields are `name`, `gender`, `birthday`, `phno`, `categoryIds`, `email`,
 `password`, `profileImage`, `frontIdImg`, and `backIdImg`. Send JSON for
 text-only changes; use `multipart/form-data` when uploading images. In Bruno,
