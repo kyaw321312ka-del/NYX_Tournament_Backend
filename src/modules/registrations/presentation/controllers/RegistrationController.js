@@ -5,6 +5,7 @@ function createRegistrationController({
     createPartnerInvitation,
     listReceivedInvitations,
     listSentInvitations,
+    listCategoryPartnerInvitations,
     acceptPartnerInvitation,
     declinePartnerInvitation,
     cancelPartnerInvitation,
@@ -75,6 +76,22 @@ function createRegistrationController({
         async listSentInvitations(req, res, next) {
             try {
                 const result = await listSentInvitations.execute(req.auth.userId, req.validatedQuery);
+                return res.status(200).json({
+                    success: true,
+                    data: result.items.map((item) => item.toJSON()),
+                    pagination: result.pagination,
+                });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
+        async listCategoryPartnerInvitations(req, res, next) {
+            try {
+                const result = await listCategoryPartnerInvitations.execute(
+                    req.validatedParams.categoryId,
+                    req.validatedQuery,
+                );
                 return res.status(200).json({
                     success: true,
                     data: result.items.map((item) => item.toJSON()),

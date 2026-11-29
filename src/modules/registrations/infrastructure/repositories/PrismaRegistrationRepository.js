@@ -277,7 +277,11 @@ class PrismaRegistrationRepository extends RegistrationRepository {
         return PartnerInvitation.fromRecord(invitation);
     }
 
-    async listPartnerInvitations(userId, direction, { page = 1, pageSize = 20 } = {}) {
+    async listPartnerInvitations(userId, direction, {
+        page = 1,
+        pageSize = 20,
+        status = 'all',
+    } = {}) {
         const user = Number(userId);
         const pageNumber = Number(page);
         const limit = Number(pageSize);
@@ -301,7 +305,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
 
         const where = {
             ...ownershipFilter,
-            status: 'pending',
+            ...(status === 'all' ? {} : { status }),
         };
         const [items, total] = await Promise.all([
             this.prisma.tournamentPartnerInvitation.findMany({
@@ -321,6 +325,59 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                 pageSize: limit,
                 total,
                 pageCount: total === 0 ? 0 : Math.ceil(total / limit),
+            },
+        };
+    }
+
+    async listCategoryPartnerInvitations(tournamentCategoryId, {
+        page = 1,
+        pageSize = 20,
+        status = 'all',
+    } = {}) {
+        const categoryId = Number(tournamentCategoryId);
+        const category = await this.prisma.tournamentCategory.findUnique({
+            where: { id: categoryId },
+            select: { id: true },
+        });
+        if (!category) {
+            throw new RegistrationError(404, 'Tournament category not found.');
+        }
+
+        const now = new Date();
+        await this.prisma.tournamentPartnerInvitation.updateMany({
+            where: {
+                tournamentCategoryId: categoryId,
+                status: 'pending',
+                expiresAt: { lte: now },
+            },
+            data: {
+                status: 'expired',
+                respondedAt: now,
+            },
+        });
+
+        const where = {
+            tournamentCategoryId: categoryId,
+            ...(status === 'all' ? {} : { status }),
+        };
+        const [items, total] = await Promise.all([
+            this.prisma.tournamentPartnerInvitation.findMany({
+                where,
+                include: partnerInvitationInclude,
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                skip: (page - 1) * pageSize,
+                take: pageSize,
+            }),
+            this.prisma.tournamentPartnerInvitation.count({ where }),
+        ]);
+
+        return {
+            items: items.map((item) => PartnerInvitation.fromRecord(item)),
+            pagination: {
+                page,
+                pageSize,
+                total,
+                pageCount: total === 0 ? 0 : Math.ceil(total / pageSize),
             },
         };
     }

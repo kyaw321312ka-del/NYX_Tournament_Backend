@@ -28,10 +28,16 @@ of being submitted directly.
 ## Partner invitations
 
 - `POST /api/registrations/partner-invitations` sends an invitation by email.
-- `GET /api/registrations/partner-invitations/received?page=1&pageSize=20`
-  lists pending invitations received by the authenticated user.
-- `GET /api/registrations/partner-invitations/sent?page=1&pageSize=20`
-  lists pending invitations sent by the authenticated user.
+- `GET /api/registrations/partner-invitations/received?page=1&pageSize=20&status=all`
+  lists received invitation history for the authenticated player.
+- `GET /api/registrations/partner-invitations/sent?page=1&pageSize=20&status=all`
+  lists sent invitation history for the authenticated player.
+  Both history endpoints support `status=all|pending|accepted|declined|expired|cancelled`;
+  `all` is the default.
+- `GET /api/admin/tournament-categories/:categoryId/partner-invitations?page=1&pageSize=20&status=all`
+  lists invitation history for one category (admin only), with the same status
+  filter and pagination. Expired pending invitations are marked expired when
+  histories are requested.
 - `POST /api/registrations/partner-invitations/:id/accept` accepts an
   invitation and creates a pending registration containing both players.
 - `POST /api/registrations/partner-invitations/:id/decline` declines an

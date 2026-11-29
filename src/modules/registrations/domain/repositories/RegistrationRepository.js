@@ -23,6 +23,10 @@ class RegistrationRepository {
         throw new Error('RegistrationRepository.listPartnerInvitations must be implemented.');
     }
 
+    async listCategoryPartnerInvitations() {
+        throw new Error('RegistrationRepository.listCategoryPartnerInvitations must be implemented.');
+    }
+
     async acceptPartnerInvitation() {
         throw new Error('RegistrationRepository.acceptPartnerInvitation must be implemented.');
     }

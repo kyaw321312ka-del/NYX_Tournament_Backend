@@ -5,13 +5,16 @@ const ListRegistrationStatuses = require('../modules/registrations/application/u
 const CreatePartnerInvitation = require('../modules/registrations/application/use-cases/CreatePartnerInvitation');
 const ListReceivedInvitations = require('../modules/registrations/application/use-cases/ListReceivedInvitations');
 const ListSentInvitations = require('../modules/registrations/application/use-cases/ListSentInvitations');
+const ListCategoryPartnerInvitations = require('../modules/registrations/application/use-cases/ListCategoryPartnerInvitations');
 const AcceptPartnerInvitation = require('../modules/registrations/application/use-cases/AcceptPartnerInvitation');
 const DeclinePartnerInvitation = require('../modules/registrations/application/use-cases/DeclinePartnerInvitation');
 const CancelPartnerInvitation = require('../modules/registrations/application/use-cases/CancelPartnerInvitation');
 const createRegistrationController = require('../modules/registrations/presentation/controllers/RegistrationController');
 const createRegistrationRouter = require('../modules/registrations/presentation/routes/registrationRoutes');
+const createAdminRegistrationRouter = require('../modules/registrations/presentation/routes/adminRegistrationRoutes');
 const registrationSchemas = require('../modules/registrations/presentation/validators/registrationSchemas');
 const createRequirePlayer = require('../shared/middleware/requirePlayer');
+const createRequireAdmin = require('../shared/middleware/requireAdmin');
 const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
 
 function createRegistrationModule({ prisma, authenticate }) {
@@ -23,18 +26,29 @@ function createRegistrationModule({ prisma, authenticate }) {
         createPartnerInvitation: new CreatePartnerInvitation({ registrationRepository }),
         listReceivedInvitations: new ListReceivedInvitations({ registrationRepository }),
         listSentInvitations: new ListSentInvitations({ registrationRepository }),
+        listCategoryPartnerInvitations: new ListCategoryPartnerInvitations({ registrationRepository }),
         acceptPartnerInvitation: new AcceptPartnerInvitation({ registrationRepository }),
         declinePartnerInvitation: new DeclinePartnerInvitation({ registrationRepository }),
         cancelPartnerInvitation: new CancelPartnerInvitation({ registrationRepository }),
     });
 
-    return createRegistrationRouter({
-        controller,
-        schemas: registrationSchemas,
-        authenticate,
-        requirePlayer: createRequirePlayer(prisma),
-        optionalAuthenticate: createBlockAdminFromPublic(prisma, authenticate),
-    });
+    const requireAdmin = createRequireAdmin(prisma);
+
+    return {
+        routes: createRegistrationRouter({
+            controller,
+            schemas: registrationSchemas,
+            authenticate,
+            requirePlayer: createRequirePlayer(prisma),
+            optionalAuthenticate: createBlockAdminFromPublic(prisma, authenticate),
+        }),
+        adminRoutes: createAdminRegistrationRouter({
+            controller,
+            schemas: registrationSchemas,
+            authenticate,
+            requireAdmin,
+        }),
+    };
 }
 
 module.exports = createRegistrationModule;

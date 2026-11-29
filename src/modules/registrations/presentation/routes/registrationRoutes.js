@@ -17,14 +17,14 @@ function createRegistrationRouter({ controller, schemas, authenticate, requirePl
         '/partner-invitations/received',
         authenticate,
         requirePlayer,
-        validate(schemas.listMyRegistrationsSchema, 'query'),
+        validate(schemas.listPartnerInvitationsSchema, 'query'),
         controller.listReceivedInvitations,
     );
     router.get(
         '/partner-invitations/sent',
         authenticate,
         requirePlayer,
-        validate(schemas.listMyRegistrationsSchema, 'query'),
+        validate(schemas.listPartnerInvitationsSchema, 'query'),
         controller.listSentInvitations,
     );
     router.post(

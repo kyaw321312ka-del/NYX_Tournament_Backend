@@ -33,6 +33,7 @@ function createRepository({
     existingRegistration = null,
     existingPendingInvitation = null,
     transactionError = null,
+    invitationHistoryRecords = [],
 } = {}) {
     const calls = {
         category: [],
@@ -43,6 +44,9 @@ function createRepository({
         invitationCreates: [],
         registrationCreates: [],
         invitationUpdates: [],
+        invitationLists: [],
+        invitationCounts: [],
+        categoryLookups: [],
         transactionOptions: [],
     };
     const transaction = {
@@ -139,6 +143,26 @@ function createRepository({
         },
     };
     const prisma = {
+        tournamentCategory: {
+            findUnique: async (args) => {
+                calls.categoryLookups.push(args);
+                return selectedCategory;
+            },
+        },
+        tournamentPartnerInvitation: {
+            findMany: async (args) => {
+                calls.invitationLists.push(args);
+                return invitationHistoryRecords;
+            },
+            count: async (args) => {
+                calls.invitationCounts.push(args);
+                return invitationHistoryRecords.length;
+            },
+            updateMany: async (args) => {
+                calls.invitationUpdates.push(args);
+                return { count: 1 };
+            },
+        },
         $transaction: async (callback, options) => {
             calls.transactionOptions.push(options);
             if (transactionError) throw transactionError;
@@ -151,6 +175,67 @@ function createRepository({
         calls,
     };
 }
+
+test('player invitation history includes all statuses by default and scopes to the player direction', async () => {
+    const records = [
+        { id: 1, status: 'accepted' },
+        { id: 2, status: 'declined' },
+    ];
+    const { repository, calls } = createRepository({ invitationHistoryRecords: records });
+
+    const result = await repository.listPartnerInvitations(inviter.id, 'sent', {
+        page: 2,
+        pageSize: 1,
+    });
+
+    assert.deepEqual(result.items.map((item) => item.status), ['accepted', 'declined']);
+    assert.deepEqual(calls.invitationLists[0].where, { invitedBy: inviter.id });
+    assert.equal(calls.invitationLists[0].skip, 1);
+    assert.equal(calls.invitationLists[0].take, 1);
+    assert.deepEqual(calls.invitationCounts[0].where, { invitedBy: inviter.id });
+    assert.equal(calls.invitationUpdates[0].where.status, 'pending');
+    assert.equal(result.pagination.total, 2);
+});
+
+test('player invitation history applies an explicit status filter', async () => {
+    const { repository, calls } = createRepository();
+
+    await repository.listPartnerInvitations(invitedUser.id, 'received', { status: 'pending' });
+
+    assert.deepEqual(calls.invitationLists[0].where, {
+        invitedUserId: invitedUser.id,
+        status: 'pending',
+    });
+});
+
+test('admin category invitation history scopes by category and normalizes expired invitations', async () => {
+    const { repository, calls } = createRepository({
+        invitationHistoryRecords: [{ id: 1, status: 'expired' }],
+    });
+
+    const result = await repository.listCategoryPartnerInvitations(category.id, {
+        page: 1,
+        pageSize: 10,
+        status: 'expired',
+    });
+
+    assert.deepEqual(calls.invitationLists[0].where, {
+        tournamentCategoryId: category.id,
+        status: 'expired',
+    });
+    assert.equal(calls.invitationUpdates[0].where.tournamentCategoryId, category.id);
+    assert.equal(calls.invitationUpdates[0].where.status, 'pending');
+    assert.deepEqual(result.items.map((item) => item.status), ['expired']);
+});
+
+test('admin category invitation history rejects unknown categories', async () => {
+    const { repository } = createRepository({ selectedCategory: null });
+
+    await assert.rejects(
+        repository.listCategoryPartnerInvitations(999),
+        { statusCode: 404, message: 'Tournament category not found.' },
+    );
+});
 
 test('creates a verified doubles partner invitation with a 48-hour expiry', async () => {
     const { repository, calls } = createRepository();
