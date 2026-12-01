@@ -7,7 +7,13 @@ const registrationInclude = {
     members: {
         orderBy: { id: 'asc' },
         include: {
-            user: { select: { id: true, name: true } },
+            user: {
+                select: {
+                    id: true,
+                    name: true,
+                    profile: { select: { clubName: true } },
+                },
+            },
         },
     },
 };
@@ -200,6 +206,7 @@ class PrismaTournamentDrawRepository {
             members: registration.members.map(({ user }) => ({
                 id: user.id,
                 name: user.name,
+                clubName: user.profile?.clubName ?? null,
             })),
         }));
     }

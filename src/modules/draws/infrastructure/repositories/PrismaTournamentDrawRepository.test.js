@@ -54,6 +54,46 @@ test('lists draw configuration options and saved category configurations', async
     assert.deepEqual(findManyArgs.orderBy, [{ tournamentCategoryId: 'asc' }, { id: 'asc' }]);
 });
 
+test('eligible registrations include member user IDs and club names', async () => {
+    const prisma = {
+        tournamentCategory: {
+            findUnique: async () => ({ id: 30 }),
+        },
+        tournamentRegistration: {
+            findMany: async (args) => {
+                assert.equal(args.include.members.include.user.select.profile.select.clubName, true);
+                return [{
+                    id: 88,
+                    registeredAt: new Date('2026-12-01T00:00:00Z'),
+                    members: [{
+                        user: {
+                            id: 92,
+                            name: 'NYX Seed WS Player 01',
+                            profile: { clubName: 'NYX Tournament Test Players' },
+                        },
+                    }],
+                }];
+            },
+        },
+    };
+    const repository = new PrismaTournamentDrawRepository(
+        prisma,
+        new SingleEliminationGenerator(),
+    );
+
+    const result = await repository.listEligibleRegistrations(30);
+
+    assert.deepEqual(result, [{
+        id: 88,
+        registeredAt: new Date('2026-12-01T00:00:00Z'),
+        members: [{
+            id: 92,
+            name: 'NYX Seed WS Player 01',
+            clubName: 'NYX Tournament Test Players',
+        }],
+    }]);
+});
+
 test('creates a power-of-two draft with open positions and match feeders', async () => {
     const calls = { matches: [], slots: [] };
     const record = {
