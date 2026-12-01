@@ -21,12 +21,14 @@ function validateGame(game, scoring) {
 
     const winnerScore = Math.max(participant1Score, participant2Score);
     const loserScore = Math.min(participant1Score, participant2Score);
-    const margin = winnerScore - loserScore;
-    if (
-        winnerScore < pointsToWin
-        || (margin < winningMargin && winnerScore !== maxPoints)
-    ) {
-        throw new RangeError('The game score does not satisfy the configured points-to-win and winning-margin rules.');
+    const firstValidWinningScore = Math.min(
+        maxPoints,
+        Math.max(pointsToWin, loserScore + winningMargin),
+    );
+    if (winnerScore !== firstValidWinningScore) {
+        throw new RangeError(
+            `The game must end when a player first reaches ${pointsToWin} points with a ${winningMargin}-point lead, or at the ${maxPoints}-point cap.`,
+        );
     }
 
     return participant1Score > participant2Score ? 1 : 2;

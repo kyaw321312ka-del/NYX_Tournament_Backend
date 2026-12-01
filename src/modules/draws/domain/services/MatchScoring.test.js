@@ -31,6 +31,22 @@ test('supports the 15-point format and sudden-death points at the configured cap
     ], scoring15), 1);
 });
 
+test('requires games to end at the first valid winning score', () => {
+    assert.equal(determineMatchWinner([
+        { gameNumber: 1, participant1Score: 15, participant2Score: 8 },
+        { gameNumber: 2, participant1Score: 16, participant2Score: 14 },
+    ], scoring15), 1);
+
+    assert.throws(() => determineMatchWinner([
+        { gameNumber: 1, participant1Score: 21, participant2Score: 8 },
+        { gameNumber: 2, participant1Score: 15, participant2Score: 13 },
+    ], scoring15), /first reaches 15 points/);
+    assert.throws(() => determineMatchWinner([
+        { gameNumber: 1, participant1Score: 21, participant2Score: 18 },
+        { gameNumber: 2, participant1Score: 15, participant2Score: 13 },
+    ], scoring15), /first reaches 15 points/);
+});
+
 test('rejects invalid game endings, incomplete matches, and games after a match is decided', () => {
     assert.throws(() => determineMatchWinner([
         { gameNumber: 1, participant1Score: 15, participant2Score: 14 },

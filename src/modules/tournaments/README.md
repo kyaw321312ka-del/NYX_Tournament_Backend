@@ -20,7 +20,9 @@ singles and doubles events to have different prices. A category also accepts
 `closing_soon`, or `closed`), scoring rules, and optional `pointTiers`.
 Scoring defaults to best of three games, first to 21, a two-point winning
 margin, and a 30-point cap. Set `pointsToWin` to `15` and `maxPoints` to `21`
-for the configurable 15-point format. `pointTiers` configures the ranking
+for the configurable 15-point format. Games must end at the first score that
+reaches `pointsToWin` with the required margin; at `maxPoints`, the cap ends the
+game even if the margin has not been reached. `pointTiers` configures the ranking
 points awarded for final placements; placements without a tier receive no
 points. Administrators supply the points; the backend does not hardcode
 placement awards.

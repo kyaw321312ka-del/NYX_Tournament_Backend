@@ -17,6 +17,14 @@ creating or changing a draw. The new accounts are
 It requires `SEED_TEST_DATA=true`, an existing `ADMIN_EMAIL`, and
 `TEST_USERS_PASSWORD` in the local environment, and refuses to run in production.
 
+To seed confirmed test registrations for existing singles categories, run
+`npm run seed:tournament-category-registrations -- <tournamentId> <categoryId,categoryId> <playersPerCategory>`.
+For example, `npm run seed:tournament-category-registrations -- 10 29,30 5`
+publishes tournament 10, opens categories 29 and 30, and creates five verified
+test players and confirmed registrations per category. It is idempotent, requires
+`SEED_TEST_DATA=true`, `ADMIN_EMAIL`, and `TEST_USERS_PASSWORD`, and refuses to
+run in production or against categories that already have a draw.
+
 `npm run seed:doubles-tournament` adds 15 confirmed, paid men's-doubles team
 registrations (30 test players) to the same test tournament. It creates or
 updates the men's-doubles category but does not create a draw. The accounts use
