@@ -1,8 +1,10 @@
 const express = require('express');
 const validate = require('../../../../shared/middleware/validateRequest');
+const createIdempotencyMiddleware = require('../../../../shared/idempotency/createIdempotencyMiddleware');
 
 function createRegistrationRouter({ controller, schemas, authenticate, requirePlayer, optionalAuthenticate = (_req, _res, next) => next() }) {
     const router = express.Router();
+    const requireIdempotencyKey = createIdempotencyMiddleware();
 
     router.get('/statuses', optionalAuthenticate, controller.listStatuses);
     router.get('/mine', authenticate, requirePlayer, validate(schemas.listMyRegistrationsSchema, 'query'), controller.listMine);
@@ -32,6 +34,7 @@ function createRegistrationRouter({ controller, schemas, authenticate, requirePl
         authenticate,
         requirePlayer,
         validate(schemas.invitationIdSchema, 'params'),
+        requireIdempotencyKey,
         controller.acceptPartnerInvitation,
     );
     router.post(
@@ -48,7 +51,14 @@ function createRegistrationRouter({ controller, schemas, authenticate, requirePl
         validate(schemas.invitationIdSchema, 'params'),
         controller.cancelPartnerInvitation,
     );
-    router.post('/', authenticate, requirePlayer, validate(schemas.createRegistrationSchema), controller.create);
+    router.post(
+        '/',
+        authenticate,
+        requirePlayer,
+        validate(schemas.createRegistrationSchema),
+        requireIdempotencyKey,
+        controller.create,
+    );
 
     return router;
 }

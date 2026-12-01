@@ -7,6 +7,10 @@ class Registration {
         return record ? new Registration(record) : null;
     }
 
+    static fromJSON(json) {
+        return json ? new Registration(json) : null;
+    }
+
     toJSON() {
         return {
             id: this.id,

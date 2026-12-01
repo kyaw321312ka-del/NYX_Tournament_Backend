@@ -166,3 +166,28 @@ read, and deleting a notification; users can access only their own records.
 Notifications are produced by backend business events (currently payment
 approval and rejection), rather than client-created requests. See the
 [notification API documentation](./src/modules/notifications/README.md).
+
+## Idempotent registration and payment requests
+
+The following mutation requests require an `Idempotency-Key` header:
+
+- `POST /api/registrations`
+- `POST /api/registrations/partner-invitations/:id/accept`
+- `POST /api/registrations/:registrationId/payments`
+- `PATCH /api/admin/payments/:id/verify`
+- `PATCH /api/admin/payments/:id/reject`
+
+In Bruno, add a unique key for each new user action, for example:
+
+```http
+Idempotency-Key: {{registration_attempt_key}}
+```
+
+Use the same key when retrying an unchanged request after a timeout. The
+server returns the original successful result instead of repeating the
+operation. Generate a new key for a new action or changed request. A key is
+scoped to the authenticated user, retained for 24 hours, and cannot be reused
+for a different method, path, body, or payment-proof image. Reusing it with
+different request content returns `409 Conflict`. Payment confirmation is
+currently the administrator's `verify` action; this API does not expose a
+payment-provider webhook endpoint.

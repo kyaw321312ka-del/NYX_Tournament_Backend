@@ -1,5 +1,6 @@
 const RegistrationRepository = require('../../domain/repositories/RegistrationRepository');
 const Registration = require('../../domain/entities/Registration');
+const executeIdempotently = require('../../../../shared/idempotency/executeIdempotently');
 const PartnerInvitation = require('../../domain/entities/PartnerInvitation');
 const RegistrationError = require('../../domain/errors/RegistrationError');
 const PairingType = require('../../../tournaments/domain/enums/PairingType');
@@ -67,7 +68,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
         this.prisma = prisma;
     }
 
-    async create({ userId, tournamentCategoryId, members = [] }) {
+    async create({ userId, tournamentCategoryId, members = [], idempotency }) {
         const categoryId = Number(tournamentCategoryId);
         const ownerId = Number(userId);
 
@@ -75,7 +76,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
             ownerId,
             ...members.map((member) => Number(member)),
         ].filter((memberId) => Number.isInteger(memberId) && memberId > 0))];
-        const registrationPromise = this.prisma.$transaction(async (transaction) => {
+        const createRegistration = async (transaction) => {
             await lockTournamentCategory(transaction, categoryId);
             const category = await transaction.tournamentCategory.findUnique({
                 where: { id: categoryId },
@@ -166,10 +167,20 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                     },
                 },
             });
-        }, { isolationLevel: 'Serializable' });
+        };
+        const registrationPromise = idempotency
+            ? executeIdempotently(this.prisma, {
+                userId: ownerId,
+                ...idempotency,
+                responseStatus: 201,
+                execute: createRegistration,
+                toResponse: (record) => Registration.fromRecord(record).toJSON(),
+                fromResponse: Registration.fromJSON,
+            })
+            : this.prisma.$transaction(createRegistration, { isolationLevel: 'Serializable' });
         const registration = await withParticipationConflictHandling(() => registrationPromise);
 
-        return Registration.fromRecord(registration);
+        return registration instanceof Registration ? registration : Registration.fromRecord(registration);
     }
 
     async createPartnerInvitation({ userId, tournamentCategoryId, partnerEmail }) {
@@ -382,11 +393,11 @@ class PrismaRegistrationRepository extends RegistrationRepository {
         };
     }
 
-    async acceptPartnerInvitation(userId, invitationId) {
+    async acceptPartnerInvitation(userId, invitationId, idempotency) {
         const playerId = Number(userId);
         const id = Number(invitationId);
         const now = new Date();
-        const resultPromise = this.prisma.$transaction(async (transaction) => {
+        const acceptInvitation = async (transaction) => {
             const invitationRows = await transaction.$queryRaw`
                 SELECT tournamentCategoryId
                 FROM tournament_partner_invitations
@@ -518,13 +529,32 @@ class PrismaRegistrationRepository extends RegistrationRepository {
             }
 
             return { registration };
-        }, { isolationLevel: 'Serializable' });
+        };
+        const resultPromise = idempotency
+            ? executeIdempotently(this.prisma, {
+                userId: playerId,
+                ...idempotency,
+                responseStatus: (result) => result.expired ? 410 : 201,
+                execute: acceptInvitation,
+                toResponse: (result) => result.expired
+                    ? { expired: true }
+                    : { registration: Registration.fromRecord(result.registration).toJSON() },
+                fromResponse: (response) => {
+                    if (response.expired) {
+                        throw new RegistrationError(410, 'This partner invitation has expired.');
+                    }
+                    return { registration: Registration.fromJSON(response.registration) };
+                },
+            })
+            : this.prisma.$transaction(acceptInvitation, { isolationLevel: 'Serializable' });
         const result = await withParticipationConflictHandling(() => resultPromise);
 
         if (result.expired) {
             throw new RegistrationError(410, 'This partner invitation has expired.');
         }
-        return Registration.fromRecord(result.registration);
+        return result.registration instanceof Registration
+            ? result.registration
+            : Registration.fromRecord(result.registration);
     }
 
     async declinePartnerInvitation(userId, invitationId) {

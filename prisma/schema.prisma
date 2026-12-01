@@ -111,6 +111,7 @@ model User {
   pendingEmailChange         PendingEmailChange?
   passwordResetRequest       PasswordResetRequest?
   notifications              Notification[]
+  idempotencyKeys            IdempotencyKey[]
 
   @@index([roleId])
   @@map("users")
@@ -653,4 +654,23 @@ model ContactSupport {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("contact_support")
+}
+
+model IdempotencyKey {
+  id             Int      @id @default(autoincrement())
+  userId         Int      @map("user_id")
+  key            String   @db.VarChar(128)
+  requestHash    String   @map("request_hash") @db.Char(64)
+  status         String   @db.VarChar(20)
+  responseStatus Int      @map("response_status")
+  responseBody   Json     @map("response_body")
+  expiresAt      DateTime @map("expires_at") @db.Timestamp(0)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
 }

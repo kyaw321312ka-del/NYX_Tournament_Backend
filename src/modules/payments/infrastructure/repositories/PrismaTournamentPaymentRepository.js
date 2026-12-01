@@ -1,5 +1,6 @@
 const TournamentPayment = require('../../domain/entities/TournamentPayment');
 const PaymentError = require('../../domain/errors/PaymentError');
+const executeIdempotently = require('../../../../shared/idempotency/executeIdempotently');
 
 const paymentInclude = {
     registration: {
@@ -27,11 +28,18 @@ class PrismaTournamentPaymentRepository {
         this.notificationService = notificationService;
     }
 
-    async submit({ userId, registrationId, paymentMethodId, proofImageUrl, transactionReference }) {
+    async submit({
+        userId,
+        registrationId,
+        paymentMethodId,
+        proofImageUrl,
+        transactionReference,
+        idempotency,
+    }) {
         const id = Number(registrationId);
         const ownerId = Number(userId);
         const methodId = Number(paymentMethodId);
-        const payment = await this.prisma.$transaction(async (transaction) => {
+        const submitPayment = async (transaction) => {
             const rows = await transaction.$queryRaw`
                 SELECT id FROM tournament_registrations WHERE id = ${id} FOR UPDATE
             `;
@@ -97,9 +105,19 @@ class PrismaTournamentPaymentRepository {
                 },
                 include: paymentInclude,
             });
-        }, { isolationLevel: 'Serializable' });
+        };
+        const payment = idempotency
+            ? await executeIdempotently(this.prisma, {
+                userId: ownerId,
+                ...idempotency,
+                responseStatus: 201,
+                execute: submitPayment,
+                toResponse: (record) => TournamentPayment.fromRecord(record).toJSON(),
+                fromResponse: TournamentPayment.fromJSON,
+            })
+            : await this.prisma.$transaction(submitPayment, { isolationLevel: 'Serializable' });
 
-        return TournamentPayment.fromRecord(payment);
+        return payment instanceof TournamentPayment ? payment : TournamentPayment.fromRecord(payment);
     }
 
     async list({ status, page, pageSize }) {
@@ -156,14 +174,14 @@ class PrismaTournamentPaymentRepository {
         return this.list({ status: 'submitted', page, pageSize });
     }
 
-    async review({ adminId, paymentId, decision, rejectionReason }) {
+    async review({ adminId, paymentId, decision, rejectionReason, idempotency }) {
         if (!['approve', 'reject'].includes(decision)) {
             throw new PaymentError(400, 'Payment review decision must be approve or reject.');
         }
 
         const id = Number(paymentId);
         const reviewedAt = new Date();
-        const result = await this.prisma.$transaction(async (transaction) => {
+        const reviewPayment = async (transaction) => {
             const existing = await transaction.tournamentPayment.findUnique({
                 where: { id },
                 select: { registrationId: true },
@@ -250,9 +268,19 @@ class PrismaTournamentPaymentRepository {
                 }
             }
             return reviewedPayment;
-        }, { isolationLevel: 'Serializable' });
+        };
+        const result = idempotency
+            ? await executeIdempotently(this.prisma, {
+                userId: Number(adminId),
+                ...idempotency,
+                responseStatus: 200,
+                execute: reviewPayment,
+                toResponse: (record) => TournamentPayment.fromRecord(record).toJSON(),
+                fromResponse: TournamentPayment.fromJSON,
+            })
+            : await this.prisma.$transaction(reviewPayment, { isolationLevel: 'Serializable' });
 
-        return TournamentPayment.fromRecord(result);
+        return result instanceof TournamentPayment ? result : TournamentPayment.fromRecord(result);
     }
 
     async findProofFilename(paymentId) {

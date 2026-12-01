@@ -13,7 +13,11 @@ function createRegistrationController({
     return {
         async create(req, res, next) {
             try {
-                const registration = await createRegistration.execute(req.auth.userId, req.validatedBody);
+                const registration = await createRegistration.execute(
+                    req.auth.userId,
+                    req.validatedBody,
+                    req.idempotency,
+                );
                 return res.status(201).json({
                     success: true,
                     data: registration.toJSON(),
@@ -107,6 +111,7 @@ function createRegistrationController({
                 const registration = await acceptPartnerInvitation.execute(
                     req.auth.userId,
                     req.validatedParams.id,
+                    req.idempotency,
                 );
                 return res.status(201).json({
                     success: true,

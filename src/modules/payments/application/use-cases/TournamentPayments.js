@@ -4,16 +4,25 @@ class TournamentPayments {
         this.proofStorage = proofStorage;
     }
 
-    async submit(userId, registrationId, input, file) {
+    async submit(userId, registrationId, input, file, idempotency) {
         const proofFilename = await this.proofStorage.save(file.buffer);
         try {
-            return await this.paymentRepository.submit({
+            const payment = await this.paymentRepository.submit({
                 userId,
                 registrationId,
                 paymentMethodId: input.paymentMethodId,
                 proofImageUrl: proofFilename,
                 transactionReference: input.transactionReference,
+                idempotency,
             });
+            if (payment.proofImageUrl !== proofFilename) {
+                try {
+                    await this.proofStorage.remove(proofFilename);
+                } catch (cleanupError) {
+                    console.error('Failed to remove a replayed payment screenshot:', cleanupError);
+                }
+            }
+            return payment;
         } catch (error) {
             try {
                 await this.proofStorage.remove(proofFilename);
@@ -36,12 +45,13 @@ class TournamentPayments {
         return this.paymentRepository.listPending(query);
     }
 
-    review(adminId, paymentId, decision, rejectionReason) {
+    review(adminId, paymentId, decision, rejectionReason, idempotency) {
         return this.paymentRepository.review({
             adminId,
             paymentId,
             decision,
             rejectionReason,
+            idempotency,
         });
     }
 

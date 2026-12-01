@@ -7,6 +7,7 @@ function createPaymentController({ tournamentPayments }) {
                     req.validatedParams.registrationId,
                     req.validatedBody,
                     req.file,
+                    req.idempotency,
                 );
                 return res.status(201).json({ success: true, data: payment.toJSON() });
             } catch (error) {
@@ -46,6 +47,8 @@ function createPaymentController({ tournamentPayments }) {
                     req.auth.userId,
                     req.validatedParams.id,
                     'approve',
+                    undefined,
+                    req.idempotency,
                 );
                 return res.status(200).json({ success: true, data: payment.toJSON() });
             } catch (error) {
@@ -60,6 +63,7 @@ function createPaymentController({ tournamentPayments }) {
                     req.validatedParams.id,
                     'reject',
                     req.validatedBody.rejectionReason,
+                    req.idempotency,
                 );
                 return res.status(200).json({ success: true, data: payment.toJSON() });
             } catch (error) {

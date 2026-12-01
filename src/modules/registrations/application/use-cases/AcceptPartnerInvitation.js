@@ -3,8 +3,8 @@ class AcceptPartnerInvitation {
         this.registrationRepository = registrationRepository;
     }
 
-    async execute(userId, invitationId) {
-        return this.registrationRepository.acceptPartnerInvitation(userId, invitationId);
+    async execute(userId, invitationId, idempotency) {
+        return this.registrationRepository.acceptPartnerInvitation(userId, invitationId, idempotency);
     }
 }
 

@@ -7,6 +7,10 @@ class TournamentPayment {
         return record ? new TournamentPayment(record) : null;
     }
 
+    static fromJSON(json) {
+        return json ? new TournamentPayment(json) : null;
+    }
+
     toJSON() {
         return {
             id: this.id,

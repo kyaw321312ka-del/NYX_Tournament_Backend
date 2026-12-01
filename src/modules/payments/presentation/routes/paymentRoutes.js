@@ -1,9 +1,11 @@
 const express = require('express');
 const validate = require('../../../../shared/middleware/validateRequest');
 const parsePaymentProof = require('../middleware/parsePaymentProof');
+const createIdempotencyMiddleware = require('../../../../shared/idempotency/createIdempotencyMiddleware');
 
 function createPaymentRouter({ controller, schemas, authenticate, requireAdmin, requirePlayer }) {
     const router = express.Router();
+    const requireIdempotencyKey = createIdempotencyMiddleware();
 
     router.post(
         '/registrations/:registrationId/payments',
@@ -12,6 +14,7 @@ function createPaymentRouter({ controller, schemas, authenticate, requireAdmin, 
         validate(schemas.registrationIdSchema, 'params'),
         parsePaymentProof,
         validate(schemas.submitPaymentSchema),
+        requireIdempotencyKey,
         controller.submit,
     );
     router.get(
@@ -40,6 +43,7 @@ function createPaymentRouter({ controller, schemas, authenticate, requireAdmin, 
         authenticate,
         requireAdmin,
         validate(schemas.paymentIdSchema, 'params'),
+        requireIdempotencyKey,
         controller.verify,
     );
     router.patch(
@@ -48,6 +52,7 @@ function createPaymentRouter({ controller, schemas, authenticate, requireAdmin, 
         requireAdmin,
         validate(schemas.paymentIdSchema, 'params'),
         validate(schemas.rejectPaymentSchema),
+        requireIdempotencyKey,
         controller.reject,
     );
 

@@ -5,10 +5,11 @@ class CreateRegistration {
         this.registrationRepository = registrationRepository;
     }
 
-    async execute(userId, input) {
+    async execute(userId, input, idempotency) {
         return this.registrationRepository.create({
             userId,
             ...CreateRegistrationDto.from(input),
+            idempotency,
         });
     }
 }
