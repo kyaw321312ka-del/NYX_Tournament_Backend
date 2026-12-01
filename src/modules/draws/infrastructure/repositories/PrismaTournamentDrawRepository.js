@@ -821,6 +821,122 @@ class PrismaTournamentDrawRepository {
         }, { isolationLevel: 'Serializable' }).then(TournamentDraw.fromRecord);
     }
 
+    async scheduleMatch(drawId, matchId, adminId, {
+        scheduledAt,
+        location,
+        changeReason,
+    }, reschedule) {
+        const id = Number(drawId);
+        const matchRecordId = Number(matchId);
+        const changedBy = Number(adminId);
+        const scheduleDate = new Date(scheduledAt);
+        const normalizedLocation = location.trim().replace(/\s+/g, ' ');
+
+        return this.prisma.$transaction(async (transaction) => {
+            const drawRows = await transaction.$queryRaw`
+                SELECT id FROM tournament_draws WHERE id = ${id} FOR UPDATE
+            `;
+            if (!drawRows.length) {
+                throw new HttpError(404, 'Tournament draw not found.');
+            }
+
+            const draw = await transaction.tournamentDraw.findUnique({
+                where: { id },
+                select: { status: true, finalizedAt: true },
+            });
+            if (draw.status !== 'PUBLISHED') {
+                throw new HttpError(409, 'Matches can only be scheduled on a published draw.');
+            }
+            if (draw.finalizedAt) {
+                throw new HttpError(409, 'A finalized draw cannot be rescheduled.');
+            }
+
+            const match = await transaction.tournamentDrawMatch.findFirst({
+                where: { id: matchRecordId, drawId: id },
+                include: { slots: { orderBy: { slotNumber: 'asc' } } },
+            });
+            if (!match) {
+                throw new HttpError(404, 'Tournament draw match not found.');
+            }
+            if (match.status === 'BYE' || match.status === 'EMPTY') {
+                throw new HttpError(409, 'Bye and empty matches cannot be scheduled.');
+            }
+            if (match.status === 'COMPLETED') {
+                throw new HttpError(409, 'A completed match cannot be rescheduled.');
+            }
+            if (match.status !== 'PENDING') {
+                throw new HttpError(409, 'Only pending matches can be scheduled.');
+            }
+            if (
+                match.slots.length !== 2
+                || match.slots.some(({ participantId }) => participantId === null)
+            ) {
+                throw new HttpError(409, 'Both participants must be assigned before scheduling this match.');
+            }
+            if (reschedule && !match.scheduledAt) {
+                throw new HttpError(409, 'This match has not been scheduled yet.');
+            }
+            if (!reschedule && match.scheduledAt) {
+                throw new HttpError(409, 'This match is already scheduled. Use the reschedule action.');
+            }
+            if (reschedule && !changeReason) {
+                throw new HttpError(400, 'A reason is required when rescheduling a match.');
+            }
+
+            const conflicts = await transaction.$queryRaw`
+                SELECT id
+                FROM tournament_draw_matches
+                WHERE scheduled_at = ${scheduleDate}
+                    AND LOWER(TRIM(location)) = LOWER(TRIM(${normalizedLocation}))
+                    AND status = 'PENDING'
+                    AND id <> ${matchRecordId}
+                FOR UPDATE
+            `;
+            if (conflicts.length) {
+                throw new HttpError(409, 'Another pending match is already booked at this location and start time.');
+            }
+
+            await transaction.tournamentDrawMatchScheduleHistory.create({
+                data: {
+                    matchId: matchRecordId,
+                    changedBy,
+                    previousScheduledAt: match.scheduledAt,
+                    previousLocation: match.location,
+                    scheduledAt: scheduleDate,
+                    location: normalizedLocation,
+                    changeReason: changeReason ?? null,
+                },
+            });
+            await transaction.tournamentDrawMatch.update({
+                where: { id: matchRecordId },
+                data: {
+                    scheduledAt: scheduleDate,
+                    location: normalizedLocation,
+                },
+            });
+
+            return this.getDrawRecord(transaction, id);
+        }, { isolationLevel: 'Serializable' }).then(TournamentDraw.fromRecord);
+    }
+
+    async getMatchScheduleHistory(drawId, matchId) {
+        const id = Number(drawId);
+        const matchRecordId = Number(matchId);
+        const match = await this.prisma.tournamentDrawMatch.findFirst({
+            where: { id: matchRecordId, drawId: id },
+            select: { id: true },
+        });
+        if (!match) {
+            throw new HttpError(404, 'Tournament draw match not found.');
+        }
+
+        return this.prisma.tournamentDrawMatchScheduleHistory.findMany({
+            where: { matchId: matchRecordId },
+            include: { admin: { select: { id: true, name: true } } },
+            orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+        });
+    }
+
     async finalizeResults(drawId) {
         const id = Number(drawId);
         return this.prisma.$transaction(async (transaction) => {

@@ -40,6 +40,12 @@ const recordMatchResultSchema = z.object({
     }).strict()).min(1).max(9),
 }).strict();
 
+const scheduleMatchSchema = z.object({
+    scheduledAt: z.string().datetime({ offset: true }),
+    location: z.string().trim().min(1).max(255),
+    changeReason: z.string().trim().min(1).max(500).optional(),
+}).strict();
+
 module.exports = {
     categoryIdSchema,
     drawIdSchema,
@@ -48,4 +54,5 @@ module.exports = {
     createDrawSchema,
     assignPositionsSchema,
     recordMatchResultSchema,
+    scheduleMatchSchema,
 };

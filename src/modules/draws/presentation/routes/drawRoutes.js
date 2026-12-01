@@ -90,6 +90,29 @@ function createDrawRouter({ controller, schemas, authenticate, requireAdmin, opt
         controller.recordMatchResult,
     );
     router.post(
+        '/admin/draws/:drawId/matches/:matchId/schedule',
+        authenticate,
+        requireAdmin,
+        validate(schemas.matchIdSchema, 'params'),
+        validate(schemas.scheduleMatchSchema),
+        controller.scheduleMatch,
+    );
+    router.put(
+        '/admin/draws/:drawId/matches/:matchId/schedule',
+        authenticate,
+        requireAdmin,
+        validate(schemas.matchIdSchema, 'params'),
+        validate(schemas.scheduleMatchSchema),
+        controller.rescheduleMatch,
+    );
+    router.get(
+        '/admin/draws/:drawId/matches/:matchId/schedule-history',
+        authenticate,
+        requireAdmin,
+        validate(schemas.matchIdSchema, 'params'),
+        controller.getMatchScheduleHistory,
+    );
+    router.post(
         '/admin/draws/:drawId/finalize-results',
         authenticate,
         requireAdmin,

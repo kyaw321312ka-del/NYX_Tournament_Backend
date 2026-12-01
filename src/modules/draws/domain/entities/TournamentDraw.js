@@ -53,6 +53,8 @@ class TournamentDraw {
                 matchType: isThirdPlace ? 'THIRD_PLACE' : 'BRACKET',
                 status: match.status,
                 result: match.result ?? null,
+                scheduledAt: match.scheduledAt ?? null,
+                location: match.location ?? null,
                 winner: serializeParticipant(match.winnerParticipant),
                 slots: (match.slots ?? []).map((slot) => ({
                     slotNumber: slot.slotNumber,

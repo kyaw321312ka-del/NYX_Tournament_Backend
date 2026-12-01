@@ -119,6 +119,48 @@ function createDrawController({ manageTournamentDraws }) {
             }
         },
 
+        async scheduleMatch(req, res, next) {
+            try {
+                const draw = await manageTournamentDraws.scheduleMatch(
+                    req.validatedParams.drawId,
+                    req.validatedParams.matchId,
+                    req.auth.userId,
+                    req.validatedBody,
+                    false,
+                );
+                return res.status(200).json({ success: true, data: draw.toJSON() });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
+        async rescheduleMatch(req, res, next) {
+            try {
+                const draw = await manageTournamentDraws.scheduleMatch(
+                    req.validatedParams.drawId,
+                    req.validatedParams.matchId,
+                    req.auth.userId,
+                    req.validatedBody,
+                    true,
+                );
+                return res.status(200).json({ success: true, data: draw.toJSON() });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
+        async getMatchScheduleHistory(req, res, next) {
+            try {
+                const history = await manageTournamentDraws.getMatchScheduleHistory(
+                    req.validatedParams.drawId,
+                    req.validatedParams.matchId,
+                );
+                return res.status(200).json({ success: true, data: history });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
         async finalizeResults(req, res, next) {
             try {
                 const result = await manageTournamentDraws.finalizeResults(

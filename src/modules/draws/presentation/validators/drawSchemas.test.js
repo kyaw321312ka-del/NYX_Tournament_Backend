@@ -52,3 +52,26 @@ test('match result input requires numeric sequential game fields', () => {
         games: [{ gameNumber: 1, participant1Score: -1, participant2Score: 15 }],
     }).success, false);
 });
+
+test('match scheduling requires an offset-aware datetime and non-empty free-text location', () => {
+    assert.deepEqual(schemas.scheduleMatchSchema.parse({
+        scheduledAt: '2026-12-15T10:30:00+06:30',
+        location: '  Main Sports Complex, Court 1  ',
+    }), {
+        scheduledAt: '2026-12-15T10:30:00+06:30',
+        location: 'Main Sports Complex, Court 1',
+    });
+    assert.equal(schemas.scheduleMatchSchema.safeParse({
+        scheduledAt: '2026-12-15 10:30',
+        location: 'Main Sports Complex',
+    }).success, false);
+    assert.equal(schemas.scheduleMatchSchema.safeParse({
+        scheduledAt: '2026-12-15T10:30:00+06:30',
+        location: '  ',
+    }).success, false);
+    assert.equal(schemas.scheduleMatchSchema.safeParse({
+        scheduledAt: '2026-12-15T10:30:00+06:30',
+        location: 'Main Sports Complex',
+        courtId: 2,
+    }).success, false);
+});

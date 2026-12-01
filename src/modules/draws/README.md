@@ -102,7 +102,33 @@ All admin endpoints require an admin bearer token.
    tournament results can be finalized. Third-place winner is placement 3;
    third-place loser is placement 4.
 
-5. Submit completed match games. Game scores are validated against the scoring
+5. Schedule a playable match manually with a date/time and one free-text
+   location. No venue or court records are maintained:
+
+   `POST /api/admin/draws/:drawId/matches/:matchId/schedule`
+
+   ```json
+   {
+     "scheduledAt": "2026-12-15T10:30:00+06:30",
+     "location": "Yangon Sports Club, Indoor Court 2"
+   }
+   ```
+
+   Use `PUT` on the same path to reschedule. Rescheduling requires a
+   `changeReason`; both the previous and new booking are retained in schedule
+   history. Read history with
+   `GET /api/admin/draws/:drawId/matches/:matchId/schedule-history`.
+   Scheduling is limited to published, unfinished matches with both players
+   assigned. Bye, empty, and completed matches cannot be scheduled. A pending
+   match cannot use the same free-text location and exact start time as another
+   pending match. This checks identical start times; it does not calculate
+   duration-based time-range overlaps.
+
+   The scheduled date/time and location are included in the public draw
+   response. The administrator manually controls these values; the system does
+   not assign a location or time automatically.
+
+6. Submit completed match games. Game scores are validated against the scoring
    rules snapshotted from the tournament category when the draw was created:
 
    `PUT /api/admin/draws/:drawId/matches/:matchId/result`
@@ -121,7 +147,7 @@ All admin endpoints require an admin bearer token.
    `pointsToWin` and the configured margin, unless the winner reaches
    `maxPoints`, where the next point wins.
 
-6. Finalize after every playable match is completed:
+7. Finalize after every playable match is completed:
 
    `POST /api/admin/draws/:drawId/finalize-results`
 
@@ -135,12 +161,12 @@ All admin endpoints require an admin bearer token.
    Finalization is terminal for the tournament category: creating another
    draft for that category is rejected after results have been finalized.
 
-7. Read the latest admin draw with
+8. Read the latest admin draw with
    `GET /api/admin/tournament-categories/:categoryId/draws`, or the published
    draw without authentication with
    `GET /api/tournament-categories/:categoryId/draw`.
 
-8. Read the public category leaderboard after finalizing the published draw:
+9. Read the public category leaderboard after finalizing the published draw:
 
    `GET /api/tournament-categories/:categoryId/leaderboard`
 

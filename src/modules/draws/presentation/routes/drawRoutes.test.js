@@ -80,6 +80,26 @@ function createController() {
                 games: req.validatedBody.games,
             },
         }),
+        scheduleMatch: (req, res) => res.json({
+            success: true,
+            data: {
+                drawId: req.validatedParams.drawId,
+                matchId: req.validatedParams.matchId,
+                ...req.validatedBody,
+            },
+        }),
+        rescheduleMatch: (req, res) => res.json({
+            success: true,
+            data: {
+                drawId: req.validatedParams.drawId,
+                matchId: req.validatedParams.matchId,
+                ...req.validatedBody,
+            },
+        }),
+        getMatchScheduleHistory: (req, res) => res.json({
+            success: true,
+            data: [{ drawId: req.validatedParams.drawId, matchId: req.validatedParams.matchId }],
+        }),
         finalizeResults: (req, res) => res.json({
             success: true,
             data: { drawId: req.validatedParams.drawId },
@@ -191,6 +211,51 @@ test('admin match results validate score input and require the guarded route', a
             { gameNumber: 3, participant1Score: 21, participant2Score: 18 },
         ],
     });
+});
+
+test('admin match scheduling accepts a date, time, and free-text location only', async (t) => {
+    const adminCalls = { count: 0 };
+    const baseUrl = await createServer(t, createController(), adminCalls);
+
+    const response = await fetch(`${baseUrl}/admin/draws/7/matches/22/schedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            scheduledAt: '2026-12-15T10:30:00+06:30',
+            location: 'Main Sports Complex, Court 1',
+        }),
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(adminCalls.count, 1);
+    assert.deepEqual((await response.json()).data, {
+        drawId: 7,
+        matchId: 22,
+        scheduledAt: '2026-12-15T10:30:00+06:30',
+        location: 'Main Sports Complex, Court 1',
+    });
+});
+
+test('admin rescheduling validates input and exposes schedule history only behind the admin guard', async (t) => {
+    const adminCalls = { count: 0 };
+    const baseUrl = await createServer(t, createController(), adminCalls);
+
+    const reschedule = await fetch(`${baseUrl}/admin/draws/7/matches/22/schedule`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            scheduledAt: '2026-12-15T10:30:00+06:30',
+            location: 'Main Sports Complex, Court 2',
+            changeReason: 'Court availability changed.',
+        }),
+    });
+    assert.equal(reschedule.status, 200);
+    assert.equal(adminCalls.count, 1);
+
+    const history = await fetch(`${baseUrl}/admin/draws/7/matches/22/schedule-history`);
+    assert.equal(history.status, 200);
+    assert.equal(adminCalls.count, 2);
+    assert.deepEqual((await history.json()).data, [{ drawId: 7, matchId: 22 }]);
 });
 
 test('ranking point history is available only through the guarded admin route', async (t) => {

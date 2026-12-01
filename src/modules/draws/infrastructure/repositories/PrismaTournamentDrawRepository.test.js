@@ -3,6 +3,63 @@ const assert = require('node:assert/strict');
 const PrismaTournamentDrawRepository = require('./PrismaTournamentDrawRepository');
 const SingleEliminationGenerator = require('../../domain/services/SingleEliminationGenerator');
 
+function createSchedulingRepository({
+    match: matchOverrides = {},
+    conflicts = [],
+    finalizedAt = null,
+} = {}) {
+    const calls = { history: [], update: [] };
+    const match = {
+        id: 22,
+        drawId: 7,
+        status: 'PENDING',
+        result: null,
+        scheduledAt: null,
+        location: null,
+        slots: [{ slotNumber: 1, participantId: 31 }, { slotNumber: 2, participantId: 32 }],
+        ...matchOverrides,
+    };
+    const transaction = {
+        $queryRaw: async (strings) => (
+            strings.join('').includes('FROM tournament_draw_matches')
+                ? conflicts
+                : [{ id: 7 }]
+        ),
+        tournamentDraw: {
+            findUnique: async ({ include }) => (include
+                ? {
+                    id: 7,
+                    status: 'PUBLISHED',
+                    finalizedAt,
+                    configurationSnapshot: {},
+                    matches: [{ ...match }],
+                }
+                : { status: 'PUBLISHED', finalizedAt }),
+        },
+        tournamentDrawMatch: {
+            findFirst: async () => ({ ...match, slots: match.slots }),
+            update: async ({ data }) => {
+                calls.update.push(data);
+                Object.assign(match, data);
+                return match;
+            },
+        },
+        tournamentDrawMatchScheduleHistory: {
+            create: async ({ data }) => {
+                calls.history.push(data);
+                return data;
+            },
+        },
+    };
+    const prisma = {
+        $transaction: (callback) => callback(transaction),
+    };
+    return {
+        calls,
+        repository: new PrismaTournamentDrawRepository(prisma, new SingleEliminationGenerator()),
+    };
+}
+
 test('lists draw configuration options and saved category configurations', async () => {
     let findUniqueArgs;
     let findManyArgs;
@@ -52,6 +109,133 @@ test('lists draw configuration options and saved category configurations', async
     assert.equal(findUniqueArgs.where.id, 3);
     assert.equal((await repository.listDrawConfigurations()).length, 1);
     assert.deepEqual(findManyArgs.orderBy, [{ tournamentCategoryId: 'asc' }, { id: 'asc' }]);
+});
+
+test('manually schedules a playable match and records the admin-selected location', async () => {
+    const { calls, repository } = createSchedulingRepository();
+    const scheduledAt = '2026-12-15T04:00:00.000Z';
+
+    const draw = await repository.scheduleMatch(7, 22, 1, {
+        scheduledAt,
+        location: '  Main Sports Complex, Court 1 ',
+    }, false);
+
+    assert.equal(draw.toJSON().rounds[0].matches[0].scheduledAt.toISOString(), scheduledAt);
+    assert.equal(draw.toJSON().rounds[0].matches[0].location, 'Main Sports Complex, Court 1');
+    assert.equal(calls.history.length, 1);
+    assert.equal(calls.history[0].changedBy, 1);
+    assert.equal(calls.history[0].previousScheduledAt, null);
+    assert.equal(calls.history[0].location, 'Main Sports Complex, Court 1');
+});
+
+test('rescheduling preserves the previous booking and requires a reason', async () => {
+    const previousScheduledAt = new Date('2026-12-15T04:00:00Z');
+    const { calls, repository } = createSchedulingRepository({
+        match: {
+            scheduledAt: previousScheduledAt,
+            location: 'Main Sports Complex, Court 1',
+        },
+    });
+
+    await assert.rejects(
+        repository.scheduleMatch(7, 22, 1, {
+            scheduledAt: '2026-12-15T05:00:00Z',
+            location: 'Main Sports Complex, Court 2',
+        }, true),
+        { statusCode: 400 },
+    );
+    assert.equal(calls.history.length, 0);
+
+    await repository.scheduleMatch(7, 22, 1, {
+        scheduledAt: '2026-12-15T05:00:00Z',
+        location: 'Main Sports Complex, Court 2',
+        changeReason: 'Original court is unavailable.',
+    }, true);
+
+    assert.equal(calls.history.length, 1);
+    assert.equal(calls.history[0].previousScheduledAt, previousScheduledAt);
+    assert.equal(calls.history[0].previousLocation, 'Main Sports Complex, Court 1');
+    assert.equal(calls.history[0].changeReason, 'Original court is unavailable.');
+});
+
+test('rejects scheduling bye, incomplete, completed, or conflicting matches', async () => {
+    const invalidMatches = [
+        { status: 'BYE' },
+        { status: 'EMPTY' },
+        { status: 'COMPLETED' },
+        { slots: [{ participantId: 31 }, { participantId: null }] },
+    ];
+    for (const match of invalidMatches) {
+        const { calls, repository } = createSchedulingRepository({ match });
+        await assert.rejects(
+            repository.scheduleMatch(7, 22, 1, {
+                scheduledAt: '2026-12-15T04:00:00Z',
+                location: 'Main Sports Complex, Court 1',
+            }, false),
+            { statusCode: 409 },
+        );
+        assert.equal(calls.history.length, 0);
+    }
+
+    const { calls, repository } = createSchedulingRepository({
+        conflicts: [{ id: 55 }],
+    });
+    await assert.rejects(
+        repository.scheduleMatch(7, 22, 1, {
+            scheduledAt: '2026-12-15T04:00:00Z',
+            location: 'Main Sports Complex, Court 1',
+        }, false),
+        { statusCode: 409 },
+    );
+    assert.equal(calls.history.length, 0);
+});
+
+test('does not allow a completed match to be rescheduled', async () => {
+    const { calls, repository } = createSchedulingRepository({
+        match: {
+            status: 'COMPLETED',
+            scheduledAt: new Date('2026-12-15T04:00:00Z'),
+            location: 'Main Sports Complex',
+        },
+    });
+
+    await assert.rejects(
+        repository.scheduleMatch(7, 22, 1, {
+            scheduledAt: '2026-12-15T05:00:00Z',
+            location: 'Main Sports Complex',
+            changeReason: 'Trying to move a completed match.',
+        }, true),
+        { statusCode: 409 },
+    );
+    assert.equal(calls.history.length, 0);
+    assert.equal(calls.update.length, 0);
+});
+
+test('reads the schedule history for an admin-selected match', async () => {
+    let historyQuery;
+    const repository = new PrismaTournamentDrawRepository({
+        tournamentDrawMatch: {
+            findFirst: async ({ where }) => {
+                assert.deepEqual(where, { id: 22, drawId: 7 });
+                return { id: 22 };
+            },
+        },
+        tournamentDrawMatchScheduleHistory: {
+            findMany: async (args) => {
+                historyQuery = args;
+                return [{ id: 4, matchId: 22, admin: { id: 1, name: 'Admin' } }];
+            },
+        },
+    }, new SingleEliminationGenerator());
+
+    const history = await repository.getMatchScheduleHistory(7, 22);
+
+    assert.deepEqual(historyQuery, {
+        where: { matchId: 22 },
+        include: { admin: { select: { id: true, name: true } } },
+        orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+    });
+    assert.equal(history[0].admin.name, 'Admin');
 });
 
 test('eligible registrations include member user IDs and club names', async () => {

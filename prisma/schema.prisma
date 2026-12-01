@@ -112,6 +112,7 @@ model User {
   passwordResetRequest       PasswordResetRequest?
   notifications              Notification[]
   idempotencyKeys            IdempotencyKey[]
+  drawMatchScheduleChanges   TournamentDrawMatchScheduleHistory[]
 
   @@index([roleId])
   @@map("users")
@@ -533,6 +534,8 @@ model TournamentDrawMatch {
   status              TournamentDrawMatchStatus @default(PENDING)
   result              Json?
   winnerParticipantId Int?                      @map("winner_participant_id")
+  scheduledAt         DateTime?                 @map("scheduled_at") @db.DateTime(0)
+  location            String?                   @db.VarChar(255)
   createdAt           DateTime                  @default(now()) @map("created_at")
   updatedAt           DateTime                  @updatedAt @map("updated_at")
 
@@ -540,11 +543,31 @@ model TournamentDrawMatch {
   slots             TournamentDrawMatchSlot[]  @relation("DrawMatchSlots")
   winnerParticipant TournamentDrawParticipant? @relation("DrawMatchWinner", fields: [winnerParticipantId], references: [id], onDelete: SetNull)
   sourceForSlots    TournamentDrawMatchSlot[]  @relation("DrawSlotSourceMatch")
+  scheduleHistory   TournamentDrawMatchScheduleHistory[]
 
   @@unique([drawId, roundNumber, matchNumber], map: "tdm_draw_round_match_uq")
   @@unique([id, drawId], map: "tdm_id_draw_uq")
   @@index([drawId, status], map: "tdm_draw_status_idx")
+  @@index([scheduledAt, location], map: "tdm_schedule_location_idx")
   @@map("tournament_draw_matches")
+}
+
+model TournamentDrawMatchScheduleHistory {
+  id                    Int      @id @default(autoincrement())
+  matchId               Int      @map("match_id")
+  changedBy             Int      @map("changed_by")
+  previousScheduledAt   DateTime? @map("previous_scheduled_at") @db.DateTime(0)
+  previousLocation      String?   @map("previous_location") @db.VarChar(255)
+  scheduledAt           DateTime @map("scheduled_at") @db.DateTime(0)
+  location              String   @db.VarChar(255)
+  changeReason          String?  @map("change_reason") @db.VarChar(500)
+  changedAt             DateTime @default(now()) @map("changed_at")
+
+  match   TournamentDrawMatch @relation(fields: [matchId], references: [id], onDelete: Cascade, map: "tdmsh_match_id_fkey")
+  admin   User                @relation(fields: [changedBy], references: [id], onDelete: Restrict, map: "tdmsh_changed_by_fkey")
+
+  @@index([matchId, changedAt], map: "tdmsh_match_changed_idx")
+  @@map("tournament_draw_match_schedule_history")
 }
 
 model TournamentDrawMatchSlot {
