@@ -8,6 +8,7 @@ const CATEGORY_RULES = Object.freeze({
     MD: { pairingType: PairingType.DOUBLES, genders: ['male', 'male'] },
     WD: { pairingType: PairingType.DOUBLES, genders: ['female', 'female'] },
     XD: { pairingType: PairingType.MIXED_DOUBLES, genders: ['female', 'male'] },
+    OD: { pairingType: PairingType.DOUBLES, genders: null },
 });
 
 class RegistrationEligibilityService {
@@ -72,10 +73,11 @@ class RegistrationEligibilityService {
 
     validatePlayers(category, players, asOfDate = new Date()) {
         const rule = this.validateCategory(category);
-        if (players.length !== rule.genders.length) {
+        const requiredPlayerCount = rule.genders?.length ?? 2;
+        if (players.length !== requiredPlayerCount) {
             throw new RegistrationError(
                 400,
-                `${this.getCategoryCode(category)} registrations require exactly ${rule.genders.length} player(s).`,
+                `${this.getCategoryCode(category)} registrations require exactly ${requiredPlayerCount} player(s).`,
             );
         }
         this.validatePlayerAges(category, players, asOfDate);
@@ -95,12 +97,14 @@ class RegistrationEligibilityService {
             genders.push(gender);
         }
 
-        const expected = [...rule.genders].sort();
-        if (genders.sort().some((gender, index) => gender !== expected[index])) {
-            throw new RegistrationError(
-                400,
-                `Players do not meet the gender eligibility requirements for ${this.getCategoryCode(category)}.`,
-            );
+        if (rule.genders) {
+            const expected = [...rule.genders].sort();
+            if (genders.sort().some((gender, index) => gender !== expected[index])) {
+                throw new RegistrationError(
+                    400,
+                    `Players do not meet the gender eligibility requirements for ${this.getCategoryCode(category)}.`,
+                );
+            }
         }
     }
 }

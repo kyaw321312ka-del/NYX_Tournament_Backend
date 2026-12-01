@@ -99,6 +99,7 @@ test('creates and publishes a tournament with all gender-eligible categories ope
             [13, 'open', 20000],
             [14, 'open', 20000],
             [15, 'open', 20000],
+            [16, 'open', 20000],
         ],
     );
     assert.deepEqual(
@@ -113,6 +114,7 @@ test('creates and publishes a tournament with all gender-eligible categories ope
             ['MD', "Men's Doubles", 'doubles'],
             ['WD', "Women's Doubles", 'doubles'],
             ['XD', 'Mixed Doubles', 'mixed_doubles'],
+            ['OD', 'Open Doubles', 'doubles'],
         ],
     );
     assert.deepEqual(

@@ -34,6 +34,12 @@ const CATEGORIES = [
         entryFee: 20000,
         pairingType: 'mixed_doubles',
     },
+    {
+        categoryCode: 'OD',
+        categoryName: 'Open Doubles',
+        entryFee: 20000,
+        pairingType: 'doubles',
+    },
 ];
 
 const DRAW_CONFIGURATIONS = {

@@ -22,6 +22,7 @@ test('applies gender and pairing rules to all supported category codes', () => {
         ['MD', 'doubles', ['male', 'male']],
         ['WD', 'doubles', ['female', 'female']],
         ['XD', 'mixed_doubles', ['female', 'male']],
+        ['OD', 'doubles', ['male', 'female']],
     ]) {
         assert.doesNotThrow(() => service.validatePlayers(
             category(code, type),
@@ -34,6 +35,21 @@ test('normalizes legacy gender casing for eligibility checks', () => {
     assert.doesNotThrow(() => service.validatePlayers(
         category('MS', 'singles'),
         [player(' Male ')],
+    ));
+});
+
+test('allows any male or female player combination in open doubles', () => {
+    assert.doesNotThrow(() => service.validatePlayers(
+        category('OD', 'doubles'),
+        [player('male'), player('male')],
+    ));
+    assert.doesNotThrow(() => service.validatePlayers(
+        category('OD', 'doubles'),
+        [player('female'), player('female')],
+    ));
+    assert.doesNotThrow(() => service.validatePlayers(
+        category('OD', 'doubles'),
+        [player('male'), player('female')],
     ));
 });
 

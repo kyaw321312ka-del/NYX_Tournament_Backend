@@ -8,6 +8,7 @@ const PLAYER_CATEGORIES = [
     { categoryCode: 'MD', name: "Men's Doubles", pairingType: 'doubles' },
     { categoryCode: 'WD', name: "Women's Doubles", pairingType: 'doubles' },
     { categoryCode: 'XD', name: 'Mixed Doubles', pairingType: 'mixed_doubles' },
+    { categoryCode: 'OD', name: 'Open Doubles', pairingType: 'doubles' },
 ];
 
 async function seedPlayerCategories(database, env) {
