@@ -28,6 +28,38 @@ test('login endpoint supports both auth prefixes and allows the production front
     }
 });
 
+test('registration preflight allows the idempotency key header from the local frontend', async (t) => {
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+    }));
+
+    const response = await fetch(
+        `http://127.0.0.1:${server.address().port}/api/registrations`,
+        {
+            method: 'OPTIONS',
+            headers: {
+                Origin: 'http://127.0.0.1:5173',
+                'Access-Control-Request-Method': 'POST',
+                'Access-Control-Request-Headers': 'authorization,content-type,idempotency-key',
+            },
+        },
+    );
+
+    assert.equal(response.status, 204);
+    assert.equal(
+        response.headers.get('access-control-allow-origin'),
+        'http://127.0.0.1:5173',
+    );
+    const allowedHeaders = response.headers
+        .get('access-control-allow-headers')
+        .toLowerCase()
+        .split(',')
+        .map((header) => header.trim());
+    assert.ok(allowedHeaders.includes('idempotency-key'));
+});
+
 test('admin player-list route is mounted under the API prefix', async (t) => {
     const server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');

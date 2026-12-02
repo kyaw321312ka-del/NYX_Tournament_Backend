@@ -83,7 +83,9 @@ CORS_ORIGINS=https://frontend.example.com
 
 Include only trusted frontend origins. Requests without an `Origin` header,
 such as Bruno or server-to-server requests, are also accepted. Cookie
-credentials are not enabled; bearer-token authorization is supported.
+credentials are not enabled; bearer-token authorization is supported. CORS
+preflight allows `Content-Type`, `Authorization`, and `Idempotency-Key` request
+headers.
 
 Authentication routes are available under both `/api/auth` and `/auth` for
 compatibility with existing frontend clients. Other API modules remain under
@@ -191,3 +193,18 @@ for a different method, path, body, or payment-proof image. Reusing it with
 different request content returns `409 Conflict`. Payment confirmation is
 currently the administrator's `verify` action; this API does not expose a
 payment-provider webhook endpoint.
+
+## Public match results and manual schedules
+
+The public `GET /api/tournament-categories/:categoryId/draw` endpoint returns
+the published category draw, including match status, recorded game results,
+and any manually assigned `scheduledAt` date/time and `location`. The frontend
+uses this response on `/matches` to show match results and schedules; the
+public bracket uses the same draw data.
+
+Admins manually schedule or reschedule eligible matches using
+`POST` or `PUT /api/admin/draws/:drawId/matches/:matchId/schedule`. Schedule
+history is available at
+`GET /api/admin/draws/:drawId/matches/:matchId/schedule-history`. Scheduling
+rules, request examples, and known conflict-checking limitations are documented
+in the [tournament draws guide](./src/modules/draws/README.md).
