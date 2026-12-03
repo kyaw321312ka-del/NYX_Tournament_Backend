@@ -91,6 +91,13 @@ Authentication routes are available under both `/api/auth` and `/auth` for
 compatibility with existing frontend clients. Other API modules remain under
 `/api`.
 
+## Admin player counts
+
+`GET /api/admin/users?page=1&pageSize=20` includes paginated player rows,
+pagination metadata, and global `statusCounts` for `total`, `pending`, `active`,
+and `rejected`. Pending counts include players with no identity-document record
+or a verification status other than approved or rejected.
+
 ## Account updates and logout
 
 New registrations must include `birthday` as a date-only `YYYY-MM-DD` value.

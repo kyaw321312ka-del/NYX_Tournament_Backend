@@ -125,6 +125,7 @@ test('increments auth version when a user changes their password', async () => {
 test('lists player rows with cumulative points and identity-review status', async () => {
     let userQuery;
     let pointQuery;
+    const countQueries = [];
     const prisma = {
         user: {
             findMany: async (args) => {
@@ -148,7 +149,14 @@ test('lists player rows with cumulative points and identity-review status', asyn
                     },
                 ];
             },
-            count: async () => 2,
+            count: async ({ where }) => {
+                countQueries.push(where);
+                if (where.OR) return 1;
+                const status = where.identityDocuments?.is?.verificationStatus;
+                if (status === 'approved') return 1;
+                if (status === 'rejected') return 0;
+                return 2;
+            },
         },
         tournamentRankingPointAward: {
             groupBy: async (args) => {
@@ -163,6 +171,25 @@ test('lists player rows with cumulative points and identity-review status', asyn
 
     assert.equal(userQuery.skip, 0);
     assert.equal(userQuery.take, 20);
+    assert.deepEqual(countQueries[0], { role: { is: { name: 'user' } } });
+    assert.deepEqual(countQueries[1].OR, [
+        { identityDocuments: { is: null } },
+        {
+            identityDocuments: {
+                is: {
+                    verificationStatus: {
+                        notIn: ['approved', 'rejected'],
+                    },
+                },
+            },
+        },
+    ]);
+    assert.deepEqual(countQueries[2].identityDocuments, {
+        is: { verificationStatus: 'approved' },
+    });
+    assert.deepEqual(countQueries[3].identityDocuments, {
+        is: { verificationStatus: 'rejected' },
+    });
     assert.deepEqual(pointQuery.where.userId.in, [8842, 8843]);
     assert.deepEqual(result.items, [
         {
@@ -187,6 +214,12 @@ test('lists player rows with cumulative points and identity-review status', asyn
         },
     ]);
     assert.deepEqual(result.pagination, { page: 1, pageSize: 20, total: 2, pageCount: 1 });
+    assert.deepEqual(result.statusCounts, {
+        total: 2,
+        pending: 1,
+        active: 1,
+        rejected: 0,
+    });
 });
 
 test('returns admin player details without exposing private identity-document filenames', async () => {

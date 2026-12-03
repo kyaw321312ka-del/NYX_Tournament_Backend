@@ -47,7 +47,7 @@ class PrismaUserRepository {
 
     async listPlayers({ page, pageSize }) {
         const where = { role: { is: { name: 'user' } } };
-        const [users, total] = await Promise.all([
+        const [users, total, pending, active, rejected] = await Promise.all([
             this.prisma.user.findMany({
                 where,
                 orderBy: { id: 'asc' },
@@ -63,6 +63,35 @@ class PrismaUserRepository {
                 },
             }),
             this.prisma.user.count({ where }),
+            this.prisma.user.count({
+                where: {
+                    ...where,
+                    OR: [
+                        { identityDocuments: { is: null } },
+                        {
+                            identityDocuments: {
+                                is: {
+                                    verificationStatus: {
+                                        notIn: ['approved', 'rejected'],
+                                    },
+                                },
+                            },
+                        },
+                    ],
+                },
+            }),
+            this.prisma.user.count({
+                where: {
+                    ...where,
+                    identityDocuments: { is: { verificationStatus: 'approved' } },
+                },
+            }),
+            this.prisma.user.count({
+                where: {
+                    ...where,
+                    identityDocuments: { is: { verificationStatus: 'rejected' } },
+                },
+            }),
         ]);
         const userIds = users.map(({ id }) => id);
         const pointTotals = userIds.length
@@ -97,6 +126,12 @@ class PrismaUserRepository {
                 pageSize,
                 total,
                 pageCount: Math.ceil(total / pageSize),
+            },
+            statusCounts: {
+                total,
+                pending,
+                active,
+                rejected,
             },
         };
     }

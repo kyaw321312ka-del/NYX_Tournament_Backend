@@ -120,6 +120,7 @@ function createListAdminPlayersController(listAdminPlayers) {
                 success: true,
                 data: result.items,
                 pagination: result.pagination,
+                statusCounts: result.statusCounts,
             });
         } catch (error) {
             return next(error);

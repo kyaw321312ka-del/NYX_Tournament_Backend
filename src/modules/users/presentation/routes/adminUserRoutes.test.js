@@ -23,6 +23,7 @@ test('lists players through the admin-only endpoint with pagination', async (t) 
                 return {
                     items: [{ playerId: '#NYX-2', points: 3650 }],
                     pagination: { ...pagination, total: 1, pageCount: 1 },
+                    statusCounts: { total: 1, pending: 0, active: 1, rejected: 0 },
                 };
             },
         },
@@ -67,6 +68,12 @@ test('lists players through the admin-only endpoint with pagination', async (t) 
     assert.deepEqual(query, { page: 2, pageSize: 10 });
     assert.deepEqual(body.data, [{ playerId: '#NYX-2', points: 3650 }]);
     assert.deepEqual(body.pagination, { page: 2, pageSize: 10, total: 1, pageCount: 1 });
+    assert.deepEqual(body.statusCounts, {
+        total: 1,
+        pending: 0,
+        active: 1,
+        rejected: 0,
+    });
 
     const detailsResponse = await fetch(
         `http://127.0.0.1:${server.address().port}/api/admin/users/8843`,
