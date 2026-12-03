@@ -25,6 +25,14 @@ authenticated user:
 Doubles and mixed-doubles registrations must use partner invitations instead
 of being submitted directly.
 
+## Admin registration history
+
+Administrators can list registrations with pagination and an optional status
+filter using `GET /api/admin/registrations?page=1&pageSize=20&status=all`.
+Supported statuses are `all`, `pending`, `confirmed`, `rejected`, `cancelled`,
+and `waitlisted`. The response includes registration status, participants,
+tournament/category details, and pagination metadata.
+
 ## Partner invitations
 
 - `POST /api/registrations/partner-invitations` sends an invitation by email.
@@ -107,6 +115,8 @@ Only an administrator can review submitted payments:
 
 - `GET /api/admin/payments/pending?page=1&pageSize=20` lists payments awaiting
   review.
+- `GET /api/admin/payments?page=1&pageSize=20&status=all` lists payment
+  history. Supported statuses are `all`, `submitted`, `paid`, and `rejected`.
 - `GET /api/admin/payments/:id/proof` serves the private screenshot.
 - `PATCH /api/admin/payments/:id/verify` marks the payment `paid` and its
   registration `confirmed`.

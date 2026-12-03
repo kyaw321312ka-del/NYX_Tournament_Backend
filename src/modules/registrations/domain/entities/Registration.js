@@ -29,6 +29,10 @@ class Registration {
                 categoryCode: this.category.eventCategory?.categoryCode ?? this.category.categoryCode,
                 categoryName: this.category.eventCategory?.name ?? this.category.categoryName,
                 entryFee: this.category.entryFee?.toString() ?? '0',
+                tournament: this.category.tournament ? {
+                    id: this.category.tournament.id,
+                    title: this.category.tournament.title,
+                } : null,
             } : null,
             creator: this.creator ? {
                 id: this.creator.id,

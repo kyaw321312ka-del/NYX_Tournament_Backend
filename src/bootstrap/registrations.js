@@ -1,6 +1,7 @@
 const PrismaRegistrationRepository = require('../modules/registrations/infrastructure/repositories/PrismaRegistrationRepository');
 const CreateRegistration = require('../modules/registrations/application/use-cases/CreateRegistration');
 const ListMyRegistrations = require('../modules/registrations/application/use-cases/ListMyRegistrations');
+const ListAdminRegistrations = require('../modules/registrations/application/use-cases/ListAdminRegistrations');
 const ListRegistrationStatuses = require('../modules/registrations/application/use-cases/ListRegistrationStatuses');
 const CreatePartnerInvitation = require('../modules/registrations/application/use-cases/CreatePartnerInvitation');
 const ListReceivedInvitations = require('../modules/registrations/application/use-cases/ListReceivedInvitations');
@@ -22,6 +23,7 @@ function createRegistrationModule({ prisma, authenticate }) {
     const controller = createRegistrationController({
         createRegistration: new CreateRegistration({ registrationRepository }),
         listMyRegistrations: new ListMyRegistrations({ registrationRepository }),
+        listAdminRegistrations: new ListAdminRegistrations({ registrationRepository }),
         listRegistrationStatuses: new ListRegistrationStatuses({ registrationRepository }),
         createPartnerInvitation: new CreatePartnerInvitation({ registrationRepository }),
         listReceivedInvitations: new ListReceivedInvitations({ registrationRepository }),

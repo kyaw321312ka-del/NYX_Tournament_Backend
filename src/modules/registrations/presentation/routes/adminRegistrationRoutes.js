@@ -5,6 +5,14 @@ function createAdminRegistrationRouter({ controller, schemas, authenticate, requ
     const router = express.Router();
 
     router.get(
+        '/registrations',
+        authenticate,
+        requireAdmin,
+        validate(schemas.listAdminRegistrationsSchema, 'query'),
+        controller.listAdmin,
+    );
+
+    router.get(
         '/:categoryId/partner-invitations',
         authenticate,
         requireAdmin,

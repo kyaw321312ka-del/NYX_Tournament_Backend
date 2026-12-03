@@ -657,6 +657,47 @@ class PrismaRegistrationRepository extends RegistrationRepository {
         });
     }
 
+    async listAdmin({ status = 'all', page = 1, pageSize = 20 } = {}) {
+        const pageNumber = Number(page);
+        const limit = Number(pageSize);
+        const where = status === 'all' ? {} : { status: { is: { name: status } } };
+        const [items, total] = await Promise.all([
+            this.prisma.tournamentRegistration.findMany({
+                where,
+                include: {
+                    category: {
+                        include: {
+                            eventCategory: true,
+                            tournament: { select: { id: true, title: true } },
+                        },
+                    },
+                    creator: { select: { id: true, name: true, email: true } },
+                    status: true,
+                    payments: { orderBy: { createdAt: 'desc' } },
+                    members: {
+                        include: {
+                            user: { select: { id: true, name: true, email: true } },
+                        },
+                    },
+                },
+                orderBy: { registeredAt: 'desc' },
+                skip: (pageNumber - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.tournamentRegistration.count({ where }),
+        ]);
+
+        return {
+            items: items.map((item) => Registration.fromRecord(item)),
+            pagination: {
+                page: pageNumber,
+                pageSize: limit,
+                total,
+                pageCount: total === 0 ? 0 : Math.ceil(total / limit),
+            },
+        };
+    }
+
     async listByUser(userId, { page = 1, pageSize = 20 } = {}) {
         const pageNumber = Number(page);
         const limit = Number(pageSize);

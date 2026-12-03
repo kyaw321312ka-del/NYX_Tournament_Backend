@@ -92,6 +92,7 @@ app.use('/api/admin/tournaments', tournamentRoutes.adminRoutes);
 app.use('/api', ageGroupRoutes);
 app.use('/api/registrations', registrationRoutes.routes);
 app.use('/api/admin/tournament-categories', registrationRoutes.adminRoutes);
+app.use('/api/admin', registrationRoutes.adminRoutes);
 app.use('/api', paymentMethodRoutes);
 app.use('/api', paymentRoutes);
 app.use('/api/users', userModule.userRoutes);

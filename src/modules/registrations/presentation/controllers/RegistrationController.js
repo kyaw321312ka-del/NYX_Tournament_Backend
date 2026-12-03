@@ -1,6 +1,7 @@
 function createRegistrationController({
     createRegistration,
     listMyRegistrations,
+    listAdminRegistrations,
     listRegistrationStatuses,
     createPartnerInvitation,
     listReceivedInvitations,
@@ -30,6 +31,19 @@ function createRegistrationController({
         async listMine(req, res, next) {
             try {
                 const result = await listMyRegistrations.execute(req.auth.userId, req.validatedQuery);
+                return res.status(200).json({
+                    success: true,
+                    data: result.items.map((item) => item.toJSON()),
+                    pagination: result.pagination,
+                });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
+        async listAdmin(req, res, next) {
+            try {
+                const result = await listAdminRegistrations.execute(req.validatedQuery);
                 return res.status(200).json({
                     success: true,
                     data: result.items.map((item) => item.toJSON()),

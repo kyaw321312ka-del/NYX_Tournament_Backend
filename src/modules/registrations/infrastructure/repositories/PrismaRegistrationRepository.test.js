@@ -266,3 +266,56 @@ test('allows re-entry after rejected or cancelled registrations', async (t) => {
         });
     }
 });
+
+test('lists all admin registrations with a status filter, pagination, and tournament details', async () => {
+    const calls = {};
+    const prisma = {
+        tournamentRegistration: {
+            findMany: async (args) => {
+                calls.findMany = args;
+                return [{
+                    id: 21,
+                    tournamentCategoryId: 3,
+                    registeredBy: 7,
+                    statusId: 4,
+                    registeredAt: new Date('2026-12-01T00:00:00Z'),
+                    updatedAt: new Date('2026-12-01T00:00:00Z'),
+                    category: {
+                        id: 3,
+                        eventCategory: { categoryCode: 'MS', name: "Men's Singles" },
+                        entryFee: '50000.00',
+                        tournament: { id: 2, title: 'NYX Open' },
+                    },
+                    creator: { id: 7, name: 'Player', email: 'player@example.com' },
+                    status: { id: 4, name: 'confirmed' },
+                    members: [{
+                        id: 21,
+                        registrationId: 21,
+                        userId: 7,
+                        user: { id: 7, name: 'Player', email: 'player@example.com' },
+                    }],
+                    payments: [],
+                }];
+            },
+            count: async (args) => {
+                calls.count = args;
+                return 11;
+            },
+        },
+    };
+    const repository = new PrismaRegistrationRepository(prisma);
+
+    const result = await repository.listAdmin({
+        status: 'confirmed',
+        page: 2,
+        pageSize: 5,
+    });
+
+    assert.deepEqual(calls.findMany.where, { status: { is: { name: 'confirmed' } } });
+    assert.deepEqual(calls.count.where, calls.findMany.where);
+    assert.equal(calls.findMany.skip, 5);
+    assert.equal(calls.findMany.take, 5);
+    assert.equal(result.pagination.total, 11);
+    assert.equal(result.pagination.pageCount, 3);
+    assert.equal(result.items[0].toJSON().category.tournament.title, 'NYX Open');
+});

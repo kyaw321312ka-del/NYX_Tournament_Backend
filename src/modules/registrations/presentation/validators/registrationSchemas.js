@@ -15,6 +15,12 @@ const listMyRegistrationsSchema = z.object({
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+const listAdminRegistrationsSchema = z.object({
+    page: z.coerce.number().int().positive().default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+    status: z.enum(['all', 'pending', 'confirmed', 'rejected', 'cancelled', 'waitlisted']).default('all'),
+});
+
 const listPartnerInvitationsSchema = z.object({
     page: z.coerce.number().int().positive().default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -33,6 +39,7 @@ module.exports = {
     createRegistrationSchema,
     createPartnerInvitationSchema,
     listMyRegistrationsSchema,
+    listAdminRegistrationsSchema,
     listPartnerInvitationsSchema,
     tournamentCategoryIdSchema,
     invitationIdSchema,

@@ -121,7 +121,7 @@ class PrismaTournamentPaymentRepository {
     }
 
     async list({ status, page, pageSize }) {
-        const where = { status };
+        const where = status === 'all' ? {} : { status };
         const [items, total] = await Promise.all([
             this.prisma.tournamentPayment.findMany({
                 where,
@@ -172,6 +172,10 @@ class PrismaTournamentPaymentRepository {
 
     async listPending({ page, pageSize }) {
         return this.list({ status: 'submitted', page, pageSize });
+    }
+
+    async listAdmin({ status, page, pageSize }) {
+        return this.list({ status, page, pageSize });
     }
 
     async review({ adminId, paymentId, decision, rejectionReason, idempotency }) {

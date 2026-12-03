@@ -284,10 +284,41 @@ test('prevents a second payment from being approved for the same registration', 
     const { repository, calls } = createReviewRepository({
         previouslyPaid: { id: 10 },
     });
+
     await assert.rejects(
         repository.review({ adminId: 1, paymentId: 11, decision: 'approve' }),
         (error) => error.statusCode === 409,
     );
     assert.equal(calls.paymentUpdate.length, 0);
     assert.equal(calls.registrationUpdate.length, 0);
+});
+
+test('lists all admin payment statuses with filtering and pagination', async () => {
+    const calls = {};
+    const prisma = {
+        tournamentPayment: {
+            findMany: async (args) => {
+                calls.findMany = args;
+                return [paymentRecord()];
+            },
+            count: async (args) => {
+                calls.count = args;
+                return 24;
+            },
+        },
+    };
+    const repository = new PrismaTournamentPaymentRepository(prisma);
+
+    const result = await repository.listAdmin({
+        status: 'all',
+        page: 2,
+        pageSize: 10,
+    });
+
+    assert.deepEqual(calls.findMany.where, {});
+    assert.deepEqual(calls.count.where, {});
+    assert.equal(calls.findMany.skip, 10);
+    assert.equal(calls.findMany.take, 10);
+    assert.equal(result.pagination.total, 24);
+    assert.equal(result.items[0].toJSON().status, 'submitted');
 });

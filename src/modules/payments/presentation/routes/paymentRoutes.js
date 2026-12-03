@@ -25,6 +25,13 @@ function createPaymentRouter({ controller, schemas, authenticate, requireAdmin, 
         controller.listMine,
     );
     router.get(
+        '/admin/payments',
+        authenticate,
+        requireAdmin,
+        validate(schemas.listAdminPaymentsSchema, 'query'),
+        controller.listAdmin,
+    );
+    router.get(
         '/admin/payments/pending',
         authenticate,
         requireAdmin,

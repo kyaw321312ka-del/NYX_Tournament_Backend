@@ -18,6 +18,35 @@ async function createServer(t, { isAdmin = true } = {}) {
                     query: req.validatedQuery,
                 });
             },
+            listAdmin(req, res) {
+                res.json({ query: req.validatedQuery });
+            },
+        },
+        schemas,
+        authenticate(req, res, next) {
+            guards.authenticate += 1;
+            req.auth = { userId: 1 };
+            next();
+        },
+        requireAdmin(req, res, next) {
+            guards.admin += 1;
+            if (!isAdmin) {
+                return res.status(403).json({ success: false });
+            }
+            return next();
+        },
+    }));
+    app.use('/api/admin', createAdminRegistrationRouter({
+        controller: {
+            listAdmin(req, res) {
+                res.json({ query: req.validatedQuery });
+            },
+            listCategoryPartnerInvitations(req, res) {
+                res.json({
+                    categoryId: req.validatedParams.categoryId,
+                    query: req.validatedQuery,
+                });
+            },
         },
         schemas,
         authenticate(req, res, next) {
@@ -43,6 +72,7 @@ async function createServer(t, { isAdmin = true } = {}) {
     }));
     return {
         url: `http://127.0.0.1:${server.address().port}/api/admin/tournament-categories`,
+        adminUrl: `http://127.0.0.1:${server.address().port}/api/admin`,
         guards,
     };
 }
@@ -73,6 +103,28 @@ test('category invitation history rejects unsupported statuses', async (t) => {
     const { url } = await createServer(t);
 
     const response = await fetch(`${url}/5/partner-invitations?status=unknown`);
+
+    assert.equal(response.status, 400);
+});
+
+test('admin registration list validates and applies registration status and pagination', async (t) => {
+    const { adminUrl, guards } = await createServer(t);
+
+    const response = await fetch(
+        `${adminUrl}/registrations?page=2&pageSize=10&status=waitlisted`,
+    );
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+        query: { page: 2, pageSize: 10, status: 'waitlisted' },
+    });
+    assert.deepEqual(guards, { authenticate: 1, admin: 1 });
+});
+
+test('admin registration list rejects unsupported status filters', async (t) => {
+    const { adminUrl } = await createServer(t);
+
+    const response = await fetch(`${adminUrl}/registrations?status=unknown`);
 
     assert.equal(response.status, 400);
 });

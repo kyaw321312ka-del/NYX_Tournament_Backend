@@ -41,6 +41,19 @@ function createPaymentController({ tournamentPayments }) {
             }
         },
 
+        async listAdmin(req, res, next) {
+            try {
+                const result = await tournamentPayments.listAdmin(req.validatedQuery);
+                return res.status(200).json({
+                    success: true,
+                    data: result.items.map((item) => item.toJSON()),
+                    pagination: result.pagination,
+                });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
         async verify(req, res, next) {
             try {
                 const payment = await tournamentPayments.review(

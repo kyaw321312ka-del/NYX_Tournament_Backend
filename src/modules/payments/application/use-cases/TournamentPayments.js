@@ -45,6 +45,10 @@ class TournamentPayments {
         return this.paymentRepository.listPending(query);
     }
 
+    listAdmin(query) {
+        return this.paymentRepository.listAdmin(query);
+    }
+
     review(adminId, paymentId, decision, rejectionReason, idempotency) {
         return this.paymentRepository.review({
             adminId,
