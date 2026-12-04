@@ -1,0 +1,79 @@
+name: nyx-tournament-local
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: ${DOCKER_MYSQL_DATABASE:?Set DOCKER_MYSQL_DATABASE in the root .env}
+      MARIADB_USER: ${DOCKER_MYSQL_USER:?Set DOCKER_MYSQL_USER in the root .env}
+      MARIADB_PASSWORD: ${DOCKER_MYSQL_PASSWORD:?Set DOCKER_MYSQL_PASSWORD in the root .env}
+      MARIADB_ROOT_PASSWORD: ${DOCKER_MYSQL_ROOT_PASSWORD:?Set DOCKER_MYSQL_ROOT_PASSWORD in the root .env}
+    ports:
+      - "127.0.0.1:${DOCKER_MYSQL_FORWARD_PORT:-3307}:3306"
+    volumes:
+      - database_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL to use host db in root .env}
+      DOCKER_MYSQL_DATABASE: ""
+      DOCKER_MYSQL_USER: ""
+      DOCKER_MYSQL_PASSWORD: ""
+      DOCKER_MYSQL_ROOT_PASSWORD: ""
+      DOCKER_MYSQL_FORWARD_PORT: ""
+      DOCKER_DATABASE_URL: ""
+      DOCKER_API_FORWARD_PORT: ""
+      DOCKER_PHPMYADMIN_FORWARD_PORT: ""
+    ports:
+      - "127.0.0.1:${DOCKER_API_FORWARD_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/uploads
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  phpmyadmin:
+    image: phpmyadmin:5.2.2-apache
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      PMA_ARBITRARY: 0
+    ports:
+      - "127.0.0.1:${DOCKER_PHPMYADMIN_FORWARD_PORT:-8080}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  database_data:
+    name: nyx-tournament-docker-database
+  uploads:
+    name: nyx-tournament-docker-uploads

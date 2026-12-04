@@ -18,6 +18,7 @@ ALTER TABLE `tournament_draw_configurations`
 DELETE FROM `tournament_draw_configurations`;
 
 INSERT INTO `tournament_draw_configurations` (
+    `tournament_id`,
     `tournament_category_id`,
     `draw_format`,
     `seeding_method`,
@@ -28,6 +29,7 @@ INSERT INTO `tournament_draw_configurations` (
     `updated_at`
 )
 SELECT
+    `snapshot`.`tournament_id`,
     `categories`.`id`,
     `snapshot`.`draw_format`,
     `snapshot`.`seeding_method`,

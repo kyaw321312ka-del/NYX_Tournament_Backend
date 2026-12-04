@@ -1,5 +1,19 @@
 # NYX Tournament Backend
 
+## Local Docker development
+
+Docker Compose setup for the API and MariaDB is documented in
+[`docker/README.md`](./docker/README.md). Add the Docker-only settings from
+`docker/.env.example` to the existing root `.env`, set local-only secrets, then run:
+
+```powershell
+docker compose --env-file .env -f docker\docker-compose.yml up --build -d
+```
+
+The API applies committed Prisma migrations at startup. Database and uploaded
+files use persistent named volumes. Do not use the example credentials or this
+development Compose setup for production.
+
 ## GitHub Actions deployment
 
 The workflow in `.github/workflows/ci-cd.yml` runs `npm ci`, generates the

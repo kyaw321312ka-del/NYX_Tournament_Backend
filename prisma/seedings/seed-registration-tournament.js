@@ -120,25 +120,32 @@ async function seedRegistrationTournament(database, env) {
                 },
             });
             categoryIds.push(categoryDefinition.id);
-            const categoryRecord = await transaction.tournamentCategory.upsert({
+            const existingCategory = await transaction.tournamentCategory.findFirst({
                 where: {
-                    tournamentId_categoryId: {
-                        tournamentId: tournament.id,
-                        categoryId: categoryDefinition.id,
-                    },
-                },
-                create: {
                     tournamentId: tournament.id,
                     categoryId: categoryDefinition.id,
-                    entryFee: category.entryFee,
-                    entryStatus: 'open',
-                    matchFormat: 'Best of 3 games',
+                    ageGroupId: null,
                 },
-                update: {
-                    entryFee: category.entryFee,
-                    entryStatus: 'open',
-                },
+                select: { id: true },
             });
+            const categoryRecord = existingCategory
+                ? await transaction.tournamentCategory.update({
+                    where: { id: existingCategory.id },
+                    data: {
+                        entryFee: category.entryFee,
+                        entryStatus: 'open',
+                    },
+                })
+                : await transaction.tournamentCategory.create({
+                    data: {
+                        tournamentId: tournament.id,
+                        categoryId: categoryDefinition.id,
+                        ageGroupId: null,
+                        entryFee: category.entryFee,
+                        entryStatus: 'open',
+                        matchFormat: 'Best of 3 games',
+                    },
+                });
 
             const drawConfiguration = DRAW_CONFIGURATIONS[category.categoryCode];
             if (drawConfiguration) {

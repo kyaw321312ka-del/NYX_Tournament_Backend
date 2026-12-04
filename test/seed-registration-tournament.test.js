@@ -7,7 +7,9 @@ function createDatabase({ existingTournament = null, admin = { id: 1, role: { na
         transactionCount: 0,
         tournamentCreates: [],
         tournamentUpdates: [],
-        categoryUpserts: [],
+        categoryFinds: [],
+        categoryCreates: [],
+        categoryUpdates: [],
         categoryDefinitions: [],
         drawConfigurationUpserts: [],
     };
@@ -42,9 +44,17 @@ function createDatabase({ existingTournament = null, admin = { id: 1, role: { na
                     findUnique: async () => tournament,
                 },
                 tournamentCategory: {
-                    upsert: async (args) => {
-                        calls.categoryUpserts.push(args);
-                        return { id: calls.categoryUpserts.length, ...args.create };
+                    findFirst: async (args) => {
+                        calls.categoryFinds.push(args);
+                        return null;
+                    },
+                    create: async ({ data }) => {
+                        calls.categoryCreates.push(data);
+                        return { id: calls.categoryCreates.length, ...data };
+                    },
+                    update: async (args) => {
+                        calls.categoryUpdates.push(args);
+                        return { id: args.where.id, ...args.data };
                     },
                 },
                 tournamentDrawConfiguration: {
@@ -88,7 +98,7 @@ test('creates and publishes a tournament with all gender-eligible categories ope
     assert.equal(calls.tournamentCreates[0].createdBy, 1);
     assert.equal(calls.tournamentCreates[0].publicationStatus, 'published');
     assert.deepEqual(
-        calls.categoryUpserts.map(({ create }) => [
+        calls.categoryCreates.map((create) => [
             create.categoryId,
             create.entryStatus,
             create.entryFee,
@@ -132,8 +142,10 @@ test('creates and publishes a tournament with all gender-eligible categories ope
         ],
     );
     assert.equal(result.id, 25);
-    assert.deepEqual(calls.categoryUpserts[0].where, {
-        tournamentId_categoryId: { tournamentId: 25, categoryId: 11 },
+    assert.deepEqual(calls.categoryFinds[0].where, {
+        tournamentId: 25,
+        categoryId: 11,
+        ageGroupId: null,
     });
 });
 
@@ -151,8 +163,8 @@ test('reuses and publishes an existing seeded tournament idempotently', async ()
         where: { id: 33 },
         data: { publicationStatus: 'published' },
     });
-    assert.ok(calls.categoryUpserts.every(({ where }) => (
-        where.tournamentId_categoryId.tournamentId === 33
+    assert.ok(calls.categoryFinds.every(({ where }) => (
+        where.tournamentId === 33 && where.ageGroupId === null
     )));
     assert.equal(calls.drawConfigurationUpserts.length, 3);
 });
