@@ -56,7 +56,10 @@ function createDrawController({ manageTournamentDraws }) {
                 const draw = await manageTournamentDraws.getLatestDraw(
                     req.validatedParams.categoryId,
                 );
-                return res.status(200).json({ success: true, data: draw.toJSON() });
+                return res.status(200).json({
+                    success: true,
+                    data: draw?.toJSON() ?? null,
+                });
             } catch (error) {
                 return next(error);
             }
@@ -79,7 +82,10 @@ function createDrawController({ manageTournamentDraws }) {
                 const draw = await manageTournamentDraws.getPublishedDraw(
                     req.validatedParams.categoryId,
                 );
-                return res.status(200).json({ success: true, data: draw.toJSON() });
+                return res.status(200).json({
+                    success: true,
+                    data: draw?.toJSON() ?? null,
+                });
             } catch (error) {
                 return next(error);
             }
@@ -112,6 +118,18 @@ function createDrawController({ manageTournamentDraws }) {
                     req.validatedParams.drawId,
                     req.validatedParams.matchId,
                     req.validatedBody.games,
+                );
+                return res.status(200).json({ success: true, data: draw.toJSON() });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
+        async startMatch(req, res, next) {
+            try {
+                const draw = await manageTournamentDraws.startMatch(
+                    req.validatedParams.drawId,
+                    req.validatedParams.matchId,
                 );
                 return res.status(200).json({ success: true, data: draw.toJSON() });
             } catch (error) {

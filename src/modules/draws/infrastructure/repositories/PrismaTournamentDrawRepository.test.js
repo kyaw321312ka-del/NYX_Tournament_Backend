@@ -7,6 +7,7 @@ function createSchedulingRepository({
     match: matchOverrides = {},
     conflicts = [],
     finalizedAt = null,
+    drawStatus = 'PUBLISHED',
 } = {}) {
     const calls = { history: [], update: [] };
     const match = {
@@ -29,12 +30,12 @@ function createSchedulingRepository({
             findUnique: async ({ include }) => (include
                 ? {
                     id: 7,
-                    status: 'PUBLISHED',
+                    status: drawStatus,
                     finalizedAt,
                     configurationSnapshot: {},
                     matches: [{ ...match }],
                 }
-                : { status: 'PUBLISHED', finalizedAt }),
+                : { status: drawStatus, finalizedAt }),
         },
         tournamentDrawMatch: {
             findFirst: async () => ({ ...match, slots: match.slots }),
@@ -111,6 +112,52 @@ test('lists draw configuration options and saved category configurations', async
     assert.deepEqual(findManyArgs.orderBy, [{ tournamentCategoryId: 'asc' }, { id: 'asc' }]);
 });
 
+test('returns no latest draw for an existing category and 404 for an unknown category', async () => {
+    let categoryExists = true;
+    const prisma = {
+        tournamentCategory: {
+            findUnique: async () => (categoryExists ? { id: 3 } : null),
+        },
+        tournamentDraw: {
+            findFirst: async () => null,
+        },
+    };
+    const repository = new PrismaTournamentDrawRepository(
+        prisma,
+        new SingleEliminationGenerator(),
+    );
+
+    assert.equal(await repository.getLatestDraw(3), null);
+    categoryExists = false;
+    await assert.rejects(repository.getLatestDraw(3), {
+        statusCode: 404,
+        message: 'Tournament category not found.',
+    });
+});
+
+test('returns no published draw for an existing category and 404 for an unknown category', async () => {
+    let categoryExists = true;
+    const prisma = {
+        tournamentCategory: {
+            findUnique: async () => (categoryExists ? { id: 3 } : null),
+        },
+        tournamentDraw: {
+            findFirst: async () => null,
+        },
+    };
+    const repository = new PrismaTournamentDrawRepository(
+        prisma,
+        new SingleEliminationGenerator(),
+    );
+
+    assert.equal(await repository.getPublishedDraw(3), null);
+    categoryExists = false;
+    await assert.rejects(repository.getPublishedDraw(3), {
+        statusCode: 404,
+        message: 'Tournament category not found.',
+    });
+});
+
 test('manually schedules a playable match and records the admin-selected location', async () => {
     const { calls, repository } = createSchedulingRepository();
     const scheduledAt = '2026-12-15T04:00:00.000Z';
@@ -126,6 +173,35 @@ test('manually schedules a playable match and records the admin-selected locatio
     assert.equal(calls.history[0].changedBy, 1);
     assert.equal(calls.history[0].previousScheduledAt, null);
     assert.equal(calls.history[0].location, 'Main Sports Complex, Court 1');
+});
+
+test('starts a scheduled pending match with both participants assigned', async () => {
+    const { calls, repository } = createSchedulingRepository({
+        match: { scheduledAt: new Date('2026-12-15T04:00:00Z') },
+    });
+
+    const draw = await repository.startMatch(7, 22);
+
+    assert.deepEqual(calls.update, [{ status: 'PLAYING' }]);
+    assert.equal(draw.toJSON().rounds[0].matches[0].status, 'PLAYING');
+});
+
+test('rejects starting unscheduled, incomplete, non-pending, unpublished, or finalized matches', async () => {
+    const invalidCases = [
+        { match: {} },
+        { match: { scheduledAt: new Date(), slots: [{ participantId: 31 }, { participantId: null }] } },
+        { match: { status: 'BYE', scheduledAt: new Date() } },
+        { match: { status: 'COMPLETED', scheduledAt: new Date() } },
+        { match: { status: 'PLAYING', scheduledAt: new Date() } },
+        { match: { scheduledAt: new Date() }, drawStatus: 'DRAFT' },
+        { match: { scheduledAt: new Date() }, finalizedAt: new Date() },
+    ];
+
+    for (const invalidCase of invalidCases) {
+        const { calls, repository } = createSchedulingRepository(invalidCase);
+        await assert.rejects(repository.startMatch(7, 22), { statusCode: 409 });
+        assert.deepEqual(calls.update, []);
+    }
 });
 
 test('rescheduling preserves the previous booking and requires a reason', async () => {

@@ -128,7 +128,15 @@ All admin endpoints require an admin bearer token.
    response. The administrator manually controls these values; the system does
    not assign a location or time automatically.
 
-6. Submit completed match games. Game scores are validated against the scoring
+6. Start a scheduled match when players are ready:
+
+   `POST /api/admin/draws/:drawId/matches/:matchId/start`
+
+   Only a pending match on a published, unfinalized draw can be started. Both
+   participants must be assigned and the match must have a schedule. Started
+   matches have status `PLAYING` and appear on the admin Live Matches page.
+
+7. Submit completed match games. Game scores are validated against the scoring
    rules snapshotted from the tournament category when the draw was created:
 
    `PUT /api/admin/draws/:drawId/matches/:matchId/result`
@@ -147,7 +155,7 @@ All admin endpoints require an admin bearer token.
    `pointsToWin` and the configured margin, unless the winner reaches
    `maxPoints`, where the next point wins.
 
-7. Finalize after every playable match is completed:
+8. Finalize after every playable match is completed:
 
    `POST /api/admin/draws/:drawId/finalize-results`
 
@@ -161,12 +169,14 @@ All admin endpoints require an admin bearer token.
    Finalization is terminal for the tournament category: creating another
    draft for that category is rejected after results have been finalized.
 
-8. Read the latest admin draw with
+9. Read the latest admin draw with
    `GET /api/admin/tournament-categories/:categoryId/draws`, or the published
    draw without authentication with
-   `GET /api/tournament-categories/:categoryId/draw`.
+   `GET /api/tournament-categories/:categoryId/draw`. For an existing category
+   without a published draw, the public endpoint responds with `data: null`;
+   unknown categories return `404`.
 
-9. Read the public category leaderboard after finalizing the published draw:
+10. Read the public category leaderboard after finalizing the published draw:
 
    `GET /api/tournament-categories/:categoryId/leaderboard`
 

@@ -90,6 +90,13 @@ function createDrawRouter({ controller, schemas, authenticate, requireAdmin, opt
         controller.recordMatchResult,
     );
     router.post(
+        '/admin/draws/:drawId/matches/:matchId/start',
+        authenticate,
+        requireAdmin,
+        validate(schemas.matchIdSchema, 'params'),
+        controller.startMatch,
+    );
+    router.post(
         '/admin/draws/:drawId/matches/:matchId/schedule',
         authenticate,
         requireAdmin,

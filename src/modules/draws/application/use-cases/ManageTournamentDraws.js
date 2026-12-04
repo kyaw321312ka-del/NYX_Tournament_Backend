@@ -47,6 +47,10 @@ class ManageTournamentDraws {
         return this.drawRepository.recordMatchResult(drawId, matchId, games);
     }
 
+    startMatch(drawId, matchId) {
+        return this.drawRepository.startMatch(drawId, matchId);
+    }
+
     scheduleMatch(drawId, matchId, adminId, schedule, reschedule) {
         return this.drawRepository.scheduleMatch(
             drawId,

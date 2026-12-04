@@ -80,6 +80,14 @@ function createController() {
                 games: req.validatedBody.games,
             },
         }),
+        startMatch: (req, res) => res.json({
+            success: true,
+            data: {
+                drawId: req.validatedParams.drawId,
+                matchId: req.validatedParams.matchId,
+                status: 'PLAYING',
+            },
+        }),
         scheduleMatch: (req, res) => res.json({
             success: true,
             data: {
@@ -210,6 +218,23 @@ test('admin match results validate score input and require the guarded route', a
             { gameNumber: 2, participant1Score: 19, participant2Score: 21 },
             { gameNumber: 3, participant1Score: 21, participant2Score: 18 },
         ],
+    });
+});
+
+test('admin can start a match through the guarded route', async (t) => {
+    const adminCalls = { count: 0 };
+    const baseUrl = await createServer(t, createController(), adminCalls);
+
+    const response = await fetch(`${baseUrl}/admin/draws/7/matches/22/start`, {
+        method: 'POST',
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(adminCalls.count, 1);
+    assert.deepEqual((await response.json()).data, {
+        drawId: 7,
+        matchId: 22,
+        status: 'PLAYING',
     });
 });
 

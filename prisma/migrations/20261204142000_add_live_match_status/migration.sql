@@ -1,0 +1,3 @@
+ALTER TABLE `tournament_draw_matches`
+    MODIFY COLUMN `status` ENUM('PENDING', 'IN_PROGRESS', 'BYE', 'EMPTY', 'COMPLETED')
+    NOT NULL DEFAULT 'PENDING';

@@ -112,7 +112,7 @@ async function advanceResolvedMatches(transaction, drawId) {
             });
         }
         outcomes.set(match.id, {
-            resolved: status !== 'PENDING',
+            resolved: ['BYE', 'EMPTY', 'COMPLETED'].includes(status),
             winnerParticipantId: status === 'EMPTY' ? null : winnerParticipantId,
             loserParticipantId: status === 'COMPLETED'
                 ? match.slots.find(({ participantId: slotParticipantId }) => (
@@ -392,15 +392,21 @@ class PrismaTournamentDrawRepository {
     }
 
     async getLatestDraw(tournamentCategoryId) {
+        const categoryId = Number(tournamentCategoryId);
+        const category = await this.prisma.tournamentCategory.findUnique({
+            where: { id: categoryId },
+            select: { id: true },
+        });
+        if (!category) {
+            throw new HttpError(404, 'Tournament category not found.');
+        }
+
         const draw = await this.prisma.tournamentDraw.findFirst({
-            where: { tournamentCategoryId: Number(tournamentCategoryId) },
+            where: { tournamentCategoryId: categoryId },
             orderBy: { version: 'desc' },
             include: drawInclude,
         });
-        if (!draw) {
-            throw new HttpError(404, 'No draw has been created for this tournament category.');
-        }
-        return TournamentDraw.fromRecord(draw);
+        return draw ? TournamentDraw.fromRecord(draw) : null;
     }
 
     async getDraw(tournamentCategoryId, drawId) {
@@ -418,18 +424,24 @@ class PrismaTournamentDrawRepository {
     }
 
     async getPublishedDraw(tournamentCategoryId) {
+        const categoryId = Number(tournamentCategoryId);
+        const category = await this.prisma.tournamentCategory.findUnique({
+            where: { id: categoryId },
+            select: { id: true },
+        });
+        if (!category) {
+            throw new HttpError(404, 'Tournament category not found.');
+        }
+
         const draw = await this.prisma.tournamentDraw.findFirst({
             where: {
-                tournamentCategoryId: Number(tournamentCategoryId),
+                tournamentCategoryId: categoryId,
                 status: 'PUBLISHED',
             },
             orderBy: { version: 'desc' },
             include: drawInclude,
         });
-        if (!draw) {
-            throw new HttpError(404, 'No published draw was found for this tournament category.');
-        }
-        return TournamentDraw.fromRecord(draw);
+        return draw ? TournamentDraw.fromRecord(draw) : null;
     }
 
     async listRankingPointAwards(tournamentCategoryId) {
@@ -786,8 +798,8 @@ class PrismaTournamentDrawRepository {
             if (!match) {
                 throw new HttpError(404, 'Tournament draw match not found.');
             }
-            if (match.status !== 'PENDING') {
-                throw new HttpError(409, 'Only pending matches can receive results.');
+            if (!['PENDING', 'PLAYING'].includes(match.status)) {
+                throw new HttpError(409, 'Only pending or playing matches can receive results.');
             }
             if (match.slots.length !== 2 || match.slots.some(({ participantId }) => participantId === null)) {
                 throw new HttpError(409, 'Both match positions must have assigned participants before recording a result.');
@@ -816,6 +828,54 @@ class PrismaTournamentDrawRepository {
                 },
             });
             await advanceResolvedMatches(transaction, id);
+
+            return this.getDrawRecord(transaction, id);
+        }, { isolationLevel: 'Serializable' }).then(TournamentDraw.fromRecord);
+    }
+
+    async startMatch(drawId, matchId) {
+        const id = Number(drawId);
+        const matchRecordId = Number(matchId);
+        return this.prisma.$transaction(async (transaction) => {
+            const drawRows = await transaction.$queryRaw`
+                SELECT id FROM tournament_draws WHERE id = ${id} FOR UPDATE
+            `;
+            if (!drawRows.length) {
+                throw new HttpError(404, 'Tournament draw not found.');
+            }
+
+            const draw = await transaction.tournamentDraw.findUnique({
+                where: { id },
+                select: { status: true, finalizedAt: true },
+            });
+            if (draw.status !== 'PUBLISHED') {
+                throw new HttpError(409, 'Matches can only be started on a published draw.');
+            }
+            if (draw.finalizedAt) {
+                throw new HttpError(409, 'A finalized draw cannot be started.');
+            }
+
+            const match = await transaction.tournamentDrawMatch.findFirst({
+                where: { id: matchRecordId, drawId: id },
+                include: { slots: { orderBy: { slotNumber: 'asc' } } },
+            });
+            if (!match) {
+                throw new HttpError(404, 'Tournament draw match not found.');
+            }
+            if (match.status !== 'PENDING') {
+                throw new HttpError(409, 'Only pending matches can be started.');
+            }
+            if (!match.scheduledAt) {
+                throw new HttpError(409, 'Schedule the match before starting it.');
+            }
+            if (match.slots.length !== 2 || match.slots.some(({ participantId }) => participantId === null)) {
+                throw new HttpError(409, 'Both participants must be assigned before starting this match.');
+            }
+
+            await transaction.tournamentDrawMatch.update({
+                where: { id: matchRecordId },
+                data: { status: 'PLAYING' },
+            });
 
             return this.getDrawRecord(transaction, id);
         }, { isolationLevel: 'Serializable' }).then(TournamentDraw.fromRecord);

@@ -51,6 +51,7 @@ enum TournamentDrawStatus {
 
 enum TournamentDrawMatchStatus {
   PENDING
+  PLAYING
   BYE
   EMPTY
   COMPLETED

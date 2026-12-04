@@ -22,10 +22,10 @@ services:
 
   api:
     build:
-      context: ..
-      dockerfile: docker/Dockerfile
+      context: .
+      dockerfile: Dockerfile
     env_file:
-      - ../.env
+      - .env
     environment:
       NODE_ENV: development
       PORT: 3000

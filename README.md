@@ -2,17 +2,23 @@
 
 ## Local Docker development
 
-Docker Compose setup for the API and MariaDB is documented in
-[`docker/README.md`](./docker/README.md). Add the Docker-only settings from
-`docker/.env.example` to the existing root `.env`, set local-only secrets, then run:
+The root `docker-compose.yml` and `Dockerfile` run the API, MariaDB, and
+phpMyAdmin locally. If you do not already have a root `.env`, copy
+`.env.example` to `.env` and configure the local Docker passwords and required
+API settings. Keep `DATABASE_URL` for your local API setup and set
+`DOCKER_DATABASE_URL` to the Compose hostname `db`. Run these commands from the
+repository root:
 
 ```powershell
-docker compose --env-file .env -f docker\docker-compose.yml up --build -d
+docker compose up --build -d
 ```
 
-The API applies committed Prisma migrations at startup. Database and uploaded
-files use persistent named volumes. Do not use the example credentials or this
-development Compose setup for production.
+Open <http://localhost:3000> for the API and <http://localhost:8080> for
+phpMyAdmin. Log in to phpMyAdmin with `DOCKER_MYSQL_USER` and
+`DOCKER_MYSQL_PASSWORD` from `.env`. To stop the services without deleting the
+database or uploaded files, run `docker compose down`. The named volumes
+persist until explicitly removed; do not use this development setup for
+production.
 
 ## GitHub Actions deployment
 
