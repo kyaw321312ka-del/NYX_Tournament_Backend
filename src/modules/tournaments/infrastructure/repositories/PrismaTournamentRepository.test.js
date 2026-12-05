@@ -329,8 +329,22 @@ test('rejects a tournament pairing type that conflicts with its catalog category
     assert.equal(calls.tournamentCategoryCreate.length, 0);
 });
 
-test('updates draft tournament categories through shared category IDs', async () => {
-    let updateData;
+test('updates existing tournament categories without changing their IDs', async () => {
+    let categoryUpdate;
+    let categoryDeleted = false;
+    let tournamentUpdateData;
+    const categoryRecord = {
+        id: 44,
+        categoryId: 11,
+        ageGroupId: null,
+        entryStatus: 'closed',
+        eventCategory: {
+            categoryCode: 'MS',
+            name: "Men's Singles",
+            pairingType: 'singles',
+        },
+        pointTiers: [],
+    };
     const repository = new PrismaTournamentRepository({
         tournament: {
             findFirst: async () => ({
@@ -351,25 +365,35 @@ test('updates draft tournament categories through shared category IDs', async ()
                     }],
             },
             tournamentCategory: {
-                deleteMany: async () => ({ count: 0 }),
+                findMany: async () => [{
+                    id: 44,
+                    categoryId: 11,
+                    ageGroupId: null,
+                }],
+                update: async (args) => { categoryUpdate = args; },
+                create: async () => assert.fail('An existing category should be updated in place.'),
+                delete: async () => { categoryDeleted = true; },
+            },
+            tournamentRegistration: {
+                count: async () => 0,
+            },
+            tournamentPartnerInvitation: {
+                count: async () => 0,
+            },
+            tournamentDraw: {
+                count: async () => 0,
+            },
+            tournamentRankingPointAward: {
+                count: async () => 0,
             },
             tournament: {
                 findFirst: async () => null,
                 update: async ({ data }) => {
-                    updateData = data;
+                    tournamentUpdateData = data;
                     return {
                         id: 15,
                         title: 'NYX Open',
-                        categories: data.categories.create.map((category) => ({
-                            id: 1,
-                            ...category,
-                            eventCategory: {
-                                categoryCode: 'MS',
-                                name: "Men's Singles",
-                                pairingType: 'singles',
-                            },
-                            pointTiers: [],
-                        })),
+                        categories: [categoryRecord],
                     };
                 },
             },
@@ -382,11 +406,71 @@ test('updates draft tournament categories through shared category IDs', async ()
             categoryName: "Men's Singles",
             pairingType: 'singles',
             entryFee: 10000,
+            entryStatus: 'closed',
+            drawConfiguration: {
+                drawFormat: 'SINGLE_ELIMINATION',
+                seedingMethod: 'MANUAL',
+                thirdPlaceMatch: false,
+            },
             pointTiers: [],
         }],
     });
 
-    assert.equal(updateData.categories.create[0].categoryId, 11);
-    assert.equal('categoryCode' in updateData.categories.create[0], false);
-    assert.equal('categoryName' in updateData.categories.create[0], false);
+    assert.deepEqual(categoryUpdate.where, { id: 44 });
+    assert.equal(categoryUpdate.data.categoryId, 11);
+    assert.equal(categoryUpdate.data.entryStatus, 'closed');
+    assert.deepEqual(categoryUpdate.data.drawConfiguration.upsert, {
+        create: {
+            drawFormat: 'SINGLE_ELIMINATION',
+            seedingMethod: 'MANUAL',
+            thirdPlaceMatch: false,
+        },
+        update: {
+            drawFormat: 'SINGLE_ELIMINATION',
+            seedingMethod: 'MANUAL',
+            thirdPlaceMatch: false,
+        },
+    });
+    assert.equal('categories' in tournamentUpdateData, false);
+    assert.equal(categoryDeleted, false);
+});
+
+test('rejects removing a tournament category that is still in use', async () => {
+    const repository = new PrismaTournamentRepository({
+        tournament: {
+            findFirst: async () => ({
+                id: 15,
+                publicationStatus: 'unpublished',
+                startDate: new Date('2027-05-10T00:00:00Z'),
+                endDate: new Date('2027-05-11T00:00:00Z'),
+                bannerUrl: null,
+            }),
+        },
+        $transaction: async (callback) => callback({
+            category: { findMany: async () => [] },
+            tournamentCategory: {
+                findMany: async () => [{
+                    id: 44,
+                    categoryId: 11,
+                    ageGroupId: null,
+                }],
+                delete: async () => assert.fail('A referenced category must not be deleted.'),
+            },
+            tournamentRegistration: { count: async () => 1 },
+            tournamentPartnerInvitation: { count: async () => 0 },
+            tournamentDraw: { count: async () => 0 },
+            tournamentRankingPointAward: { count: async () => 0 },
+            tournament: {
+                update: async () => assert.fail('The tournament update must be rolled back.'),
+            },
+        }),
+    });
+
+    await assert.rejects(
+        repository.updateOwned(15, 3, { categories: [] }),
+        {
+            statusCode: 409,
+            message: 'A tournament category with registrations, invitations, draws, or awards cannot be removed.',
+        },
+    );
 });

@@ -121,6 +121,90 @@ async function resolveTournamentCategories(database, categories) {
     return resolvedCategories;
 }
 
+function getTournamentCategoryKey(category) {
+    return JSON.stringify([category.categoryId, category.ageGroupId ?? null]);
+}
+
+async function updateTournamentCategories(transaction, tournamentId, categories) {
+    const resolvedCategories = await resolveTournamentCategories(transaction, categories);
+    const existingCategories = await transaction.tournamentCategory.findMany({
+        where: { tournamentId },
+        select: { id: true, categoryId: true, ageGroupId: true },
+    });
+    const existingByKey = new Map(
+        existingCategories.map((category) => [getTournamentCategoryKey(category), category]),
+    );
+    const updatedKeys = new Set();
+
+    for (const resolvedCategory of resolvedCategories) {
+        const { pointTiers, drawConfiguration, ...categoryData } = resolvedCategory;
+        const key = getTournamentCategoryKey(categoryData);
+        const existing = existingByKey.get(key);
+        updatedKeys.add(key);
+
+        if (existing) {
+            await transaction.tournamentCategory.update({
+                where: { id: existing.id },
+                data: {
+                    ...categoryData,
+                    ...(drawConfiguration
+                        ? {
+                            drawConfiguration: {
+                                upsert: {
+                                    create: drawConfiguration,
+                                    update: drawConfiguration,
+                                },
+                            },
+                        }
+                        : {}),
+                    pointTiers: {
+                        deleteMany: {},
+                        create: pointTiers ?? [],
+                    },
+                },
+            });
+        } else {
+            await transaction.tournamentCategory.create({
+                data: {
+                    tournamentId,
+                    ...categoryData,
+                    drawConfiguration: drawConfiguration
+                        ? { create: drawConfiguration }
+                        : { create: { drawFormat: 'SINGLE_ELIMINATION', seedingMethod: 'MANUAL' } },
+                    pointTiers: pointTiers?.length ? { create: pointTiers } : undefined,
+                },
+            });
+        }
+    }
+
+    for (const category of existingCategories) {
+        if (updatedKeys.has(getTournamentCategoryKey(category))) continue;
+
+        const [registrationCount, invitationCount, drawCount, awardCount] = await Promise.all([
+            transaction.tournamentRegistration.count({
+                where: { tournamentCategoryId: category.id },
+            }),
+            transaction.tournamentPartnerInvitation.count({
+                where: { tournamentCategoryId: category.id },
+            }),
+            transaction.tournamentDraw.count({
+                where: { tournamentCategoryId: category.id },
+            }),
+            transaction.tournamentRankingPointAward.count({
+                where: { tournamentCategoryId: category.id },
+            }),
+        ]);
+        if (registrationCount + invitationCount + drawCount + awardCount > 0) {
+            throw new TournamentError(
+                409,
+                'A tournament category with registrations, invitations, draws, or awards cannot be removed.',
+            );
+        }
+
+        await transaction.tournamentCategory.delete({ where: { id: category.id } });
+    }
+}
+
 function isTournamentTitleConflict(error) {
     if (error?.code !== 'P2002') return false;
     const target = error.meta?.target;
@@ -301,25 +385,14 @@ class PrismaTournamentRepository extends TournamentRepository {
                 for (const [field, model] of [
                     ['venues', 'tournamentVenue'],
                     ['rules', 'tournamentRule'],
-                    ['categories', 'tournamentCategory'],
                 ]) {
                     if (data[field] !== undefined) {
-                        const items = field === 'categories'
-                            ? await resolveTournamentCategories(transaction, data.categories)
-                            : data[field];
                         await transaction[model].deleteMany({ where: { tournamentId: id } });
-                        createData[field] = { create: items.map((item) => {
-                            if (field !== 'categories') return item;
-                            const { pointTiers, drawConfiguration, ...category } = item;
-                            return {
-                                ...category,
-                                drawConfiguration: drawConfiguration
-                                    ? { create: drawConfiguration }
-                                    : { create: { drawFormat: 'SINGLE_ELIMINATION', seedingMethod: 'MANUAL' } },
-                                pointTiers: pointTiers?.length ? { create: pointTiers } : undefined,
-                            };
-                        }) };
+                        createData[field] = { create: data[field] };
                     }
+                }
+                if (data.categories !== undefined) {
+                    await updateTournamentCategories(transaction, id, data.categories);
                 }
                 const tournament = await transaction.tournament.update({
                     where: { id },
