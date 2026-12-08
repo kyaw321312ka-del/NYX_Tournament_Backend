@@ -14,6 +14,8 @@ const createDrawModule = require('./bootstrap/draws');
 const createContactSupportModule = require('./bootstrap/contactSupport');
 const createNotificationModule = require('./bootstrap/notifications');
 const createCorsMiddleware = require('./shared/middleware/configureCors');
+const metricsMiddleware = require('./shared/middleware/metricsMiddleware');
+const metricsHandler = require('./monitoring/metricsHandler');
 const errorHandler = require('./shared/middleware/errorHandler');
 const notFound = require('./shared/middleware/notFound');
 
@@ -61,6 +63,13 @@ const contactSupportRoutes = createContactSupportModule({
 
 app.use(createCorsMiddleware());
 app.use(express.json());
+app.get('/metrics', (req, res, next) => {
+    const token = process.env.METRICS_TOKEN;
+    if (!token || req.get('authorization') !== `Bearer ${token}`) {
+        return res.sendStatus(401);
+    }
+    return next();
+}, metricsHandler);
 app.use(
     '/uploads/player-profiles',
     express.static(path.resolve(__dirname, '..', 'uploads', 'player-profiles'), {
@@ -85,6 +94,7 @@ app.use(
         maxAge: '1d',
     }),
 );
+app.use(metricsMiddleware);
 app.use('/api/auth', authModule.routes);
 app.use('/auth', authModule.routes);
 app.use('/api/tournaments', tournamentRoutes.routes);

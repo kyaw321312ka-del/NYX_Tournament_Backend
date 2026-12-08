@@ -107,6 +107,50 @@ credentials are not enabled; bearer-token authorization is supported. CORS
 preflight allows `Content-Type`, `Authorization`, and `Idempotency-Key` request
 headers.
 
+## Prometheus API metrics
+
+The API exposes Prometheus metrics at `GET /metrics`. The endpoint requires
+`Authorization: Bearer <METRICS_TOKEN>` and returns `401` if the token is
+missing or invalid. Generate a unique token locally and set `METRICS_TOKEN` in
+the API environment (for local development, add it to the untracked `.env`);
+configure the same value in the Prometheus scrape configuration. Never commit
+the token. Generate one with:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Send it to Prometheus over HTTPS using a protected secret file; do not put the
+token in a checked-in scrape configuration.
+
+Metrics include `nyx_http_requests_total`,
+`nyx_http_request_duration_seconds`, and process metrics prefixed with `nyx_`.
+HTTP metrics use method, Express route template, and status-code labels.
+Successful static-file responses and `/metrics` scrapes are not counted.
+Unmatched requests use the shared `unmatched` route label rather than their raw
+URL.
+
+Example PromQL queries:
+
+```promql
+topk(10, sum by (method, route) (increase(nyx_http_requests_total[24h])))
+```
+
+```promql
+histogram_quantile(
+  0.95,
+  sum by (le, method, route) (
+    rate(nyx_http_request_duration_seconds_bucket[5m])
+  )
+)
+```
+
+```promql
+sum by (route) (
+  increase(nyx_http_requests_total{status_code=~"5.."}[1h])
+)
+```
+
 Authentication routes are available under both `/api/auth` and `/auth` for
 compatibility with existing frontend clients. Other API modules remain under
 `/api`.
