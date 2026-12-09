@@ -1041,6 +1041,62 @@ test('lists a public leaderboard from the finalized published draw', async () =>
             points: 300,
         }],
     });
+
+    test('aggregates ranking points across categories for the overall leaderboard', async () => {
+        const repository = new PrismaTournamentDrawRepository({
+            tournamentRankingPointAward: {
+                groupBy: async (args) => {
+                    assert.deepEqual(args, {
+                        by: ['userId'],
+                        _sum: { points: true },
+                        _count: { _all: true },
+                    });
+                    return [
+                        { userId: 8, _sum: { points: 400 }, _count: { _all: 2 } },
+                        { userId: 3, _sum: { points: 250 }, _count: { _all: 1 } },
+                        { userId: 5, _sum: { points: 400 }, _count: { _all: 3 } },
+                    ];
+                },
+            },
+            user: {
+                findMany: async ({ where, select }) => {
+                    assert.deepEqual(where, { id: { in: [8, 3, 5] } });
+                    assert.deepEqual(select, { id: true, name: true });
+                    return [
+                        { id: 8, name: 'Player Eight' },
+                        { id: 3, name: 'Player Three' },
+                        { id: 5, name: 'Player Five' },
+                    ];
+                },
+            },
+        }, new SingleEliminationGenerator());
+
+        const leaderboard = await repository.getOverallLeaderboard();
+
+        assert.deepEqual(leaderboard, {
+            scope: 'overall',
+            entries: [
+                {
+                    position: 1,
+                    player: { id: 5, name: 'Player Five' },
+                    points: 400,
+                    awardCount: 3,
+                },
+                {
+                    position: 1,
+                    player: { id: 8, name: 'Player Eight' },
+                    points: 400,
+                    awardCount: 2,
+                },
+                {
+                    position: 3,
+                    player: { id: 3, name: 'Player Three' },
+                    points: 250,
+                    awardCount: 1,
+                },
+            ],
+        });
+    });
 });
 
 test('does not expose a leaderboard before the published draw is finalized', async () => {

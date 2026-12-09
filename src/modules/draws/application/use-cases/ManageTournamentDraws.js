@@ -76,6 +76,10 @@ class ManageTournamentDraws {
     getCategoryLeaderboard(categoryId) {
         return this.drawRepository.getCategoryLeaderboard(categoryId);
     }
+
+    getOverallLeaderboard() {
+        return this.drawRepository.getOverallLeaderboard();
+    }
 }
 
 module.exports = ManageTournamentDraws;

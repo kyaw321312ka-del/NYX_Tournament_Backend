@@ -184,4 +184,12 @@ All admin endpoints require an admin bearer token.
    by points and placement. It is public and does not require an admin token.
    A leaderboard is unavailable until the published draw is finalized.
 
+11. Read the public overall leaderboard across all finalized categories:
+
+   `GET /api/ranking-point-leaderboard`
+
+   Points from every recorded category award are summed per player. Tied
+   totals share the same position; the endpoint also returns each player's
+   number of awards.
+
 Round-robin and group-knockout formats are deferred.

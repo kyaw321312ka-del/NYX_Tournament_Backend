@@ -217,6 +217,15 @@ function createDrawController({ manageTournamentDraws }) {
                 return next(error);
             }
         },
+
+        async getOverallLeaderboard(_req, res, next) {
+            try {
+                const leaderboard = await manageTournamentDraws.getOverallLeaderboard();
+                return res.status(200).json({ success: true, data: leaderboard });
+            } catch (error) {
+                return next(error);
+            }
+        },
     };
 }
 

@@ -69,6 +69,10 @@ function createController() {
             success: true,
             data: { tournamentCategoryId: 4, entries: [] },
         }),
+        getOverallLeaderboard: (_req, res) => res.json({
+            success: true,
+            data: { scope: 'overall', entries: [] },
+        }),
         assignPositions: (_req, res) => res.json({ success: true }),
         publish: (_req, res) => res.json({ success: true }),
         listRankingPointAwards: (_req, res) => res.json({ success: true, data: [] }),
@@ -175,6 +179,20 @@ test('public draw reads do not pass through admin authentication', async (t) => 
     assert.deepEqual(await response.json(), {
         success: true,
         data: { status: 'PUBLISHED' },
+    });
+
+    test('overall ranking leaderboard is public', async (t) => {
+        const adminCalls = { count: 0 };
+        const baseUrl = await createServer(t, createController(), adminCalls);
+
+        const response = await fetch(`${baseUrl}/ranking-point-leaderboard`);
+
+        assert.equal(response.status, 200);
+        assert.equal(adminCalls.count, 0);
+        assert.deepEqual((await response.json()).data, {
+            scope: 'overall',
+            entries: [],
+        });
     });
 });
 

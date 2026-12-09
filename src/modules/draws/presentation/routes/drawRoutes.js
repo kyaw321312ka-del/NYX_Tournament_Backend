@@ -19,6 +19,11 @@ function createDrawRouter({ controller, schemas, authenticate, requireAdmin, opt
         controller.getDrawConfiguration,
     );
     router.get(
+        '/ranking-point-leaderboard',
+        optionalAuthenticate,
+        controller.getOverallLeaderboard,
+    );
+    router.get(
         '/tournament-categories/:categoryId/draw',
         optionalAuthenticate,
         validate(schemas.categoryIdSchema, 'params'),

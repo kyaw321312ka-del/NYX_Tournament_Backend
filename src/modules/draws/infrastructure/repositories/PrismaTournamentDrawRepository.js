@@ -551,6 +551,51 @@ class PrismaTournamentDrawRepository {
         };
     }
 
+    async getOverallLeaderboard() {
+        const totals = await this.prisma.tournamentRankingPointAward.groupBy({
+            by: ['userId'],
+            _sum: { points: true },
+            _count: { _all: true },
+        });
+        if (!totals.length) {
+            return { scope: 'overall', entries: [] };
+        }
+
+        const users = await this.prisma.user.findMany({
+            where: { id: { in: totals.map(({ userId }) => userId) } },
+            select: { id: true, name: true },
+        });
+        const usersById = new Map(users.map((user) => [user.id, user]));
+        const sortedTotals = totals
+            .map((total) => ({
+                user: usersById.get(total.userId),
+                points: total._sum.points ?? 0,
+                awardCount: total._count._all,
+            }))
+            .filter((entry) => entry.user)
+            .sort((first, second) => (
+                second.points - first.points
+                || first.user.id - second.user.id
+            ));
+
+        let previousPoints = null;
+        let previousPosition = 0;
+        const entries = sortedTotals.map((entry, index) => {
+            if (entry.points !== previousPoints) {
+                previousPosition = index + 1;
+                previousPoints = entry.points;
+            }
+            return {
+                position: previousPosition,
+                player: entry.user,
+                points: entry.points,
+                awardCount: entry.awardCount,
+            };
+        });
+
+        return { scope: 'overall', entries };
+    }
+
     async assignPositions(drawId, assignments) {
         const id = Number(drawId);
         return this.prisma.$transaction(async (transaction) => {
