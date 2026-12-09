@@ -522,7 +522,14 @@ class PrismaTournamentDrawRepository {
             },
         });
         if (!draw || !draw.finalizedAt) {
-            throw new HttpError(409, 'The leaderboard is available after the published draw is finalized.');
+            return {
+                tournamentCategoryId: categoryId,
+                drawId: draw?.id ?? null,
+                drawVersion: draw?.version ?? null,
+                finalizedAt: null,
+                available: false,
+                entries: [],
+            };
         }
 
         const awards = await this.prisma.tournamentRankingPointAward.findMany({
@@ -541,6 +548,7 @@ class PrismaTournamentDrawRepository {
             drawId: draw.id,
             drawVersion: draw.version,
             finalizedAt: draw.finalizedAt,
+            available: true,
             entries: awards.map((award) => ({
                 player: { id: award.user.id, name: award.user.name },
                 registrationId: award.registrationId,

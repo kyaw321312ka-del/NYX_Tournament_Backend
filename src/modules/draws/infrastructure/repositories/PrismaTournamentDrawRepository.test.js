@@ -1033,6 +1033,7 @@ test('lists a public leaderboard from the finalized published draw', async () =>
         drawId: 10,
         drawVersion: 2,
         finalizedAt: new Date('2026-11-20T00:00:00Z'),
+        available: true,
         entries: [{
             player: { id: 8, name: 'Player One' },
             registrationId: 31,
@@ -1099,7 +1100,7 @@ test('lists a public leaderboard from the finalized published draw', async () =>
     });
 });
 
-test('does not expose a leaderboard before the published draw is finalized', async () => {
+test('returns an unavailable empty leaderboard before the published draw is finalized', async () => {
     let awardsQueried = false;
     const repository = new PrismaTournamentDrawRepository({
         tournamentCategory: {
@@ -1120,8 +1121,40 @@ test('does not expose a leaderboard before the published draw is finalized', asy
         },
     }, new SingleEliminationGenerator());
 
-    await assert.rejects(repository.getCategoryLeaderboard(3), { statusCode: 409 });
+    assert.deepEqual(await repository.getCategoryLeaderboard(3), {
+        tournamentCategoryId: 3,
+        drawId: 10,
+        drawVersion: 2,
+        finalizedAt: null,
+        available: false,
+        entries: [],
+    });
     assert.equal(awardsQueried, false);
+});
+
+test('returns an unavailable empty leaderboard when no draw has been published', async () => {
+    const repository = new PrismaTournamentDrawRepository({
+        tournamentCategory: {
+            findUnique: async () => ({ id: 3 }),
+        },
+        tournamentDraw: {
+            findFirst: async () => null,
+        },
+        tournamentRankingPointAward: {
+            findMany: async () => {
+                assert.fail('Awards should not be queried before a draw is finalized.');
+            },
+        },
+    }, new SingleEliminationGenerator());
+
+    assert.deepEqual(await repository.getCategoryLeaderboard(3), {
+        tournamentCategoryId: 3,
+        drawId: null,
+        drawVersion: null,
+        finalizedAt: null,
+        available: false,
+        entries: [],
+    });
 });
 
 test('rejects repeated ranking-point finalization', async () => {

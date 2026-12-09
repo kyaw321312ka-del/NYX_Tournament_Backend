@@ -182,7 +182,8 @@ All admin endpoints require an admin bearer token.
 
    The response lists players with configured ranking-point awards, ordered
    by points and placement. It is public and does not require an admin token.
-   A leaderboard is unavailable until the published draw is finalized.
+   Before a draw is published and finalized, it returns HTTP 200 with
+   `available: false` and an empty `entries` list.
 
 11. Read the public overall leaderboard across all finalized categories:
 
