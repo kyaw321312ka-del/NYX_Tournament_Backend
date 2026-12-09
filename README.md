@@ -236,8 +236,8 @@ Authenticated player and administrator accounts can list and manage their own
 notifications at
 `/api/notifications`. The API supports unread counts, marking one or all as
 read, and deleting a notification; users can access only their own records.
-Notifications are produced by backend business events (currently payment
-approval and rejection), rather than client-created requests. See the
+Notifications are produced by backend registration, invitation, payment,
+match, and tournament events, rather than client-created requests. See the
 [notification API documentation](./src/modules/notifications/README.md).
 
 ## Idempotent registration and payment requests

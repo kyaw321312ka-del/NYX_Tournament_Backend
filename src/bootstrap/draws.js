@@ -7,10 +7,11 @@ const drawSchemas = require('../modules/draws/presentation/validators/drawSchema
 const createRequireAdmin = require('../shared/middleware/requireAdmin');
 const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
 
-function createDrawModule({ prisma, authenticate }) {
+function createDrawModule({ prisma, authenticate, notificationService }) {
     const drawRepository = new PrismaTournamentDrawRepository(
         prisma,
         new SingleEliminationGenerator(),
+        notificationService,
     );
 
     return createDrawRouter({

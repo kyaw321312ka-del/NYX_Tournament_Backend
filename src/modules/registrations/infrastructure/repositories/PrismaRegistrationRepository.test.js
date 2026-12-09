@@ -9,7 +9,7 @@ function createRepository({
         ageGroup: null,
         entryStatus: 'open',
         pairingType: 'singles',
-        tournament: { publicationStatus: 'published' },
+        tournament: { id: 9, title: 'NYX Open', createdBy: 1, publicationStatus: 'published' },
     },
     duplicate = null,
     transactionError = null,
@@ -21,6 +21,7 @@ function createRepository({
         duplicates: [],
         status: [],
         create: [],
+        notifications: [],
     };
     const transaction = {
         tournamentCategory: {
@@ -78,7 +79,9 @@ function createRepository({
     };
 
     return {
-        repository: new PrismaRegistrationRepository(prisma),
+        repository: new PrismaRegistrationRepository(prisma, {
+            create: async (_transaction, notification) => calls.notifications.push(notification),
+        }),
         calls,
     };
 }
@@ -97,12 +100,26 @@ test('creates a pending singles registration with the authenticated user as regi
     assert.equal(calls.create.length, 1);
     assert.deepEqual(calls.create[0].data.members.create, [{ userId: 7 }]);
     assert.equal(calls.create[0].data.registeredBy, 7);
+    assert.deepEqual(calls.notifications[0], {
+        userId: 1,
+        title: 'New tournament registration',
+        message: "Player registered for NYX Open - Men's Singles.",
+        type: 'REGISTRATION',
+        relatedEntityType: 'TOURNAMENT_REGISTRATION',
+        relatedEntityId: 21,
+    });
     assert.deepEqual(calls.status[0].where, { name: 'pending' });
     assert.match(calls.locks[0].query, /FOR UPDATE/);
     assert.deepEqual(calls.duplicates[0].where.status, {
         is: { name: { in: ['pending', 'confirmed'] } },
     });
     assert.equal(calls.category[0].include.ageGroup, true);
+    assert.deepEqual(calls.category[0].include.tournament.select, {
+        id: true,
+        title: true,
+        createdBy: true,
+        publicationStatus: true,
+    });
 });
 
 test('requires a birthday before registering in an age-restricted category', async () => {
@@ -265,6 +282,90 @@ test('allows re-entry after rejected or cancelled registrations', async (t) => {
             assert.equal(calls.create.length, 1);
         });
     }
+});
+
+test('rejects or cancels pending registrations and notifies every player in the same transaction', async () => {
+    const calls = { update: [], notifications: [] };
+    const transaction = {
+        $queryRaw: async () => [{ id: 21 }],
+        tournamentRegistration: {
+            findUnique: async () => ({
+                status: { name: 'pending' },
+                category: {
+                    eventCategory: { name: "Men's Singles" },
+                    tournament: { title: 'NYX Open' },
+                },
+                members: [{ userId: 7 }, { userId: 8 }],
+                payments: [],
+            }),
+            update: async ({ data }) => {
+                calls.update.push(data);
+                return {
+                    id: 21,
+                    registeredBy: 7,
+                    status: { name: 'rejected' },
+                    category: { eventCategory: { name: "Men's Singles" } },
+                    creator: { id: 7, name: 'Player A' },
+                    members: [],
+                    payments: [],
+                };
+            },
+        },
+        tournamentRegistrationStatus: {
+            upsert: async ({ where }) => ({ id: 9, name: where.name }),
+        },
+    };
+    const repository = new PrismaRegistrationRepository({
+        $transaction: async (callback) => callback(transaction),
+    }, {
+        create: async (_transaction, notification) => calls.notifications.push(notification),
+    });
+
+    await repository.updateStatus(21, { status: 'rejected', reason: 'Incomplete payment' });
+
+    assert.deepEqual(calls.update, [{ statusId: 9 }]);
+    assert.deepEqual(calls.notifications.map(({ userId }) => userId), [7, 8]);
+    assert.ok(calls.notifications.every(({ message, relatedEntityId }) => (
+        message === "Your registration for NYX Open - Men's Singles was rejected. Reason: Incomplete payment"
+        && relatedEntityId === 21
+    )));
+});
+
+test('only allows admin status actions while a registration is pending', async () => {
+    const repository = new PrismaRegistrationRepository({
+        $transaction: async (callback) => callback({
+            $queryRaw: async () => [{ id: 21 }],
+            tournamentRegistration: {
+                findUnique: async () => ({ status: { name: 'confirmed' } }),
+                update: async () => assert.fail('A confirmed registration must not change status.'),
+            },
+        }),
+    }, { create: async () => assert.fail('A rejected action must not notify.') });
+
+    await assert.rejects(
+        repository.updateStatus(21, { status: 'cancelled' }),
+        { statusCode: 409, message: 'Only pending registrations can be rejected or cancelled.' },
+    );
+});
+
+test('prevents cancelling a registration while its payment is still submitted', async () => {
+    const repository = new PrismaRegistrationRepository({
+        $transaction: async (callback) => callback({
+            $queryRaw: async () => [{ id: 21 }],
+            tournamentRegistration: {
+                findUnique: async () => ({
+                    status: { name: 'pending' },
+                    payments: [{ status: 'submitted' }],
+                }),
+                update: async () => assert.fail('A registration with a submitted payment must not be changed.'),
+            },
+        }),
+    }, { create: async () => assert.fail('A rejected action must not notify.') });
+
+    await assert.rejects(
+        repository.updateStatus(21, { status: 'cancelled' }),
+        { statusCode: 409, message: 'Review or reject the submitted payment before changing registration status.' },
+    );
 });
 
 test('lists all admin registrations with a status filter, pagination, and tournament details', async () => {

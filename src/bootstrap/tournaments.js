@@ -14,8 +14,8 @@ const tournamentSchemas = require('../modules/tournaments/presentation/validator
 const createRequireAdmin = require('../shared/middleware/requireAdmin');
 const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
 
-function createTournamentModule({ prisma, authenticate }) {
-    const tournamentRepository = new PrismaTournamentRepository(prisma);
+function createTournamentModule({ prisma, authenticate, notificationService }) {
+    const tournamentRepository = new PrismaTournamentRepository(prisma, notificationService);
     const bannerStorage = new LocalTournamentBannerStorage();
     const controller = createTournamentController({
         createTournament: new CreateTournament({ tournamentRepository, bannerStorage }),

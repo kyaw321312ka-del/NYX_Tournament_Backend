@@ -257,7 +257,7 @@ class PrismaTournamentPaymentRepository {
             const notification = {
                 title: decision === 'approve' ? 'Payment approved' : 'Payment rejected',
                 message: decision === 'approve'
-                    ? 'Your tournament registration payment has been approved.'
+                    ? 'Your tournament registration payment has been approved and your registration is confirmed.'
                     : `Your tournament registration payment was rejected.${rejectionReason ? ` Reason: ${rejectionReason}` : ''}`,
                 type: 'PAYMENT',
                 relatedEntityType: 'TOURNAMENT_PAYMENT',

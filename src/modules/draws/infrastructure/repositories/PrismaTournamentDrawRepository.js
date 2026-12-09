@@ -53,6 +53,28 @@ function nextBracketSize(entrantCount) {
     return 2 ** Math.ceil(Math.log2(entrantCount));
 }
 
+function getMatchRecipientIds(match) {
+    return [...new Set(match.slots.flatMap(({ participant }) => (
+        participant?.registration?.members?.map(({ userId }) => userId) ?? []
+    )))];
+}
+
+async function notifyMatchParticipants(notificationService, transaction, match, title, message) {
+    const userIds = getMatchRecipientIds(match);
+    if (!userIds.length) return;
+
+    for (const userId of userIds) {
+        await notificationService.create(transaction, {
+            userId,
+            title,
+            message,
+            type: 'MATCH',
+            relatedEntityType: 'TOURNAMENT_MATCH',
+            relatedEntityId: match.id,
+        });
+    }
+}
+
 async function advanceResolvedMatches(transaction, drawId) {
     const draw = await transaction.tournamentDraw.findUnique({
         where: { id: drawId },
@@ -124,9 +146,10 @@ async function advanceResolvedMatches(transaction, drawId) {
 }
 
 class PrismaTournamentDrawRepository {
-    constructor(prisma, generator) {
+    constructor(prisma, generator, notificationService) {
         this.prisma = prisma;
         this.generator = generator;
+        this.notificationService = notificationService;
     }
 
     listConfigurationOptions() {
@@ -782,6 +805,12 @@ class PrismaTournamentDrawRepository {
                     status: true,
                     finalizedAt: true,
                     configurationSnapshot: true,
+                    tournamentCategory: {
+                        select: {
+                            eventCategory: { select: { name: true } },
+                            tournament: { select: { title: true } },
+                        },
+                    },
                 },
             });
             if (draw.status !== 'PUBLISHED') {
@@ -793,7 +822,20 @@ class PrismaTournamentDrawRepository {
 
             const match = await transaction.tournamentDrawMatch.findFirst({
                 where: { id: matchRecordId, drawId: id },
-                include: { slots: { orderBy: { slotNumber: 'asc' } } },
+                include: {
+                    slots: {
+                        orderBy: { slotNumber: 'asc' },
+                        include: {
+                            participant: {
+                                include: {
+                                    registration: {
+                                        include: { members: { select: { userId: true } } },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
             });
             if (!match) {
                 throw new HttpError(404, 'Tournament draw match not found.');
@@ -827,6 +869,17 @@ class PrismaTournamentDrawRepository {
                     winnerParticipantId,
                 },
             });
+            const gamesSummary = games
+                .map(({ participant1Score, participant2Score }) => `${participant1Score}-${participant2Score}`)
+                .join(', ');
+            const matchLabel = `${draw.tournamentCategory.tournament.title} - ${draw.tournamentCategory.eventCategory.name}, round ${match.roundNumber}, match ${match.matchNumber}`;
+            await notifyMatchParticipants(
+                this.notificationService,
+                transaction,
+                match,
+                'Match result recorded',
+                `A result was recorded for ${matchLabel}. Games: ${gamesSummary}.`,
+            );
             await advanceResolvedMatches(transaction, id);
 
             return this.getDrawRecord(transaction, id);
@@ -902,7 +955,16 @@ class PrismaTournamentDrawRepository {
 
             const draw = await transaction.tournamentDraw.findUnique({
                 where: { id },
-                select: { status: true, finalizedAt: true },
+                select: {
+                    status: true,
+                    finalizedAt: true,
+                    tournamentCategory: {
+                        select: {
+                            eventCategory: { select: { name: true } },
+                            tournament: { select: { title: true } },
+                        },
+                    },
+                },
             });
             if (draw.status !== 'PUBLISHED') {
                 throw new HttpError(409, 'Matches can only be scheduled on a published draw.');
@@ -913,7 +975,20 @@ class PrismaTournamentDrawRepository {
 
             const match = await transaction.tournamentDrawMatch.findFirst({
                 where: { id: matchRecordId, drawId: id },
-                include: { slots: { orderBy: { slotNumber: 'asc' } } },
+                include: {
+                    slots: {
+                        orderBy: { slotNumber: 'asc' },
+                        include: {
+                            participant: {
+                                include: {
+                                    registration: {
+                                        include: { members: { select: { userId: true } } },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
             });
             if (!match) {
                 throw new HttpError(404, 'Tournament draw match not found.');
@@ -974,6 +1049,14 @@ class PrismaTournamentDrawRepository {
                     location: normalizedLocation,
                 },
             });
+            const matchLabel = `${draw.tournamentCategory.tournament.title} - ${draw.tournamentCategory.eventCategory.name}, round ${match.roundNumber}, match ${match.matchNumber}`;
+            await notifyMatchParticipants(
+                this.notificationService,
+                transaction,
+                match,
+                reschedule ? 'Match rescheduled' : 'Match scheduled',
+                `Your match for ${matchLabel} is ${reschedule ? 'rescheduled' : 'scheduled'} for ${scheduleDate.toISOString()} at ${normalizedLocation}.`,
+            );
 
             return this.getDrawRecord(transaction, id);
         }, { isolationLevel: 'Serializable' }).then(TournamentDraw.fromRecord);

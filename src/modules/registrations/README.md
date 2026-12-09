@@ -1,9 +1,9 @@
 # Tournament registrations
 
-All registration endpoints except `GET /api/registrations/statuses` require a
-bearer access token and the authenticated account must have the `user`/player
-role. Administrators are blocked from creating registrations, partner
-invitations, and other player-only registration actions with `403 Forbidden`.
+Player registration and invitation endpoints require a bearer access token
+and the authenticated account must have the `user`/player role. Administrators
+are blocked from these player-only actions with `403 Forbidden`. Admin
+registration management endpoints require an administrator bearer token.
 
 ## Singles
 
@@ -32,6 +32,20 @@ filter using `GET /api/admin/registrations?page=1&pageSize=20&status=all`.
 Supported statuses are `all`, `pending`, `confirmed`, `rejected`, `cancelled`,
 and `waitlisted`. The response includes registration status, participants,
 tournament/category details, and pagination metadata.
+
+Admins can reject or cancel a pending registration with
+`PATCH /api/admin/registrations/:id/status`:
+
+```json
+{
+  "status": "rejected",
+  "reason": "Incomplete payment"
+}
+```
+
+`status` must be `rejected` or `cancelled`; `reason` is optional (up to 500
+characters). Only pending registrations without a submitted or paid payment
+can be changed. All registered players receive an in-app notification.
 
 ## Partner invitations
 

@@ -30,6 +30,7 @@ const notificationModule = createNotificationModule({
 const tournamentRoutes = createTournamentModule({
     prisma,
     authenticate: authModule.authenticate,
+    notificationService: notificationModule.notificationService,
 });
 const ageGroupRoutes = createAgeGroupModule({
     prisma,
@@ -38,6 +39,7 @@ const ageGroupRoutes = createAgeGroupModule({
 const registrationRoutes = createRegistrationModule({
     prisma,
     authenticate: authModule.authenticate,
+    notificationService: notificationModule.notificationService,
 });
 const paymentMethodRoutes = createPaymentMethodModule({
     prisma,
@@ -55,6 +57,7 @@ const userModule = createUserModule({
 const drawRoutes = createDrawModule({
     prisma,
     authenticate: authModule.authenticate,
+    notificationService: notificationModule.notificationService,
 });
 const contactSupportRoutes = createContactSupportModule({
     prisma,

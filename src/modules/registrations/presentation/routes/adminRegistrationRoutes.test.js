@@ -9,6 +9,7 @@ const errorHandler = require('../../../../shared/middleware/errorHandler');
 
 async function createServer(t, { isAdmin = true } = {}) {
     const app = express();
+    app.use(express.json());
     const guards = { authenticate: 0, admin: 0 };
     app.use('/api/admin/tournament-categories', createAdminRegistrationRouter({
         controller: {
@@ -20,6 +21,9 @@ async function createServer(t, { isAdmin = true } = {}) {
             },
             listAdmin(req, res) {
                 res.json({ query: req.validatedQuery });
+            },
+            updateStatus(req, res) {
+                res.json({ id: req.validatedParams.id, body: req.validatedBody });
             },
         },
         schemas,
@@ -40,6 +44,9 @@ async function createServer(t, { isAdmin = true } = {}) {
         controller: {
             listAdmin(req, res) {
                 res.json({ query: req.validatedQuery });
+            },
+            updateStatus(req, res) {
+                res.json({ id: req.validatedParams.id, body: req.validatedBody });
             },
             listCategoryPartnerInvitations(req, res) {
                 res.json({
@@ -127,4 +134,52 @@ test('admin registration list rejects unsupported status filters', async (t) => 
     const response = await fetch(`${adminUrl}/registrations?status=unknown`);
 
     assert.equal(response.status, 400);
+});
+
+test('admin can reject or cancel only with a valid status and optional reason', async (t) => {
+    const { adminUrl, guards } = await createServer(t);
+
+    const response = await fetch(`${adminUrl}/registrations/21/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'rejected', reason: 'Incomplete payment' }),
+    });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+        id: 21,
+        body: { status: 'rejected', reason: 'Incomplete payment' },
+    });
+    assert.deepEqual(guards, { authenticate: 1, admin: 1 });
+});
+
+test('registration status action rejects unsupported status and malformed registration IDs', async (t) => {
+    const { adminUrl } = await createServer(t);
+
+    const unsupportedStatus = await fetch(`${adminUrl}/registrations/21/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'confirmed' }),
+    });
+    const malformedId = await fetch(`${adminUrl}/registrations/nope/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'cancelled' }),
+    });
+
+    assert.equal(unsupportedStatus.status, 400);
+    assert.equal(malformedId.status, 400);
+});
+
+test('only administrators can update registration status', async (t) => {
+    const { adminUrl, guards } = await createServer(t, { isAdmin: false });
+
+    const response = await fetch(`${adminUrl}/registrations/21/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'cancelled' }),
+    });
+
+    assert.equal(response.status, 403);
+    assert.deepEqual(guards, { authenticate: 1, admin: 1 });
 });

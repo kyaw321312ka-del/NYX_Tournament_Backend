@@ -74,6 +74,7 @@ test('hides another owner’s tournament when unpublishing', async () => {
 
 test('republishes an owned unpublished tournament without editing its contents', async () => {
     let updateArgs;
+    const notifications = [];
     const repository = new PrismaTournamentRepository({
         tournament: {
             findUnique: async () => ({
@@ -81,21 +82,41 @@ test('republishes an owned unpublished tournament without editing its contents',
                 createdBy: 7,
                 publicationStatus: 'unpublished',
             }),
-            update: async (args) => {
-                updateArgs = args;
-                return { ...tournament, publicationStatus: 'published' };
-            },
         },
+        $transaction: async (callback) => callback({
+            tournament: {
+                update: async (args) => {
+                    updateArgs = args;
+                    return { ...tournament, publicationStatus: 'published' };
+                },
+            },
+            tournamentRegistration: {
+                findMany: async ({ where }) => {
+                    assert.deepEqual(where, {
+                        category: { is: { tournamentId: 4 } },
+                        status: { is: { name: { in: ['pending', 'confirmed'] } } },
+                    });
+                    return [{ members: [{ userId: 10 }, { userId: 11 }] }];
+                },
+            },
+        }),
+    }, {
+        create: async (_transaction, notification) => notifications.push(notification),
     });
 
     const result = await repository.publishOwned(4, 7);
 
     assert.equal(result.publicationStatus, 'published');
     assert.deepEqual(updateArgs.data, { publicationStatus: 'published' });
+    assert.deepEqual(notifications.map(({ userId }) => userId), [10, 11]);
+    assert.ok(notifications.every(({ title, relatedEntityId }) => (
+        title === 'Tournament published' && relatedEntityId === 4
+    )));
 });
 
 test('allows editing an unpublished tournament while keeping it unpublished', async () => {
     let updateData;
+    const notifications = [];
     const repository = new PrismaTournamentRepository({
         tournament: {
             findFirst: async () => ({
@@ -119,9 +140,14 @@ test('allows editing an unpublished tournament while keeping it unpublished', as
                         };
                     },
                 },
+                tournamentRegistration: {
+                    findMany: async () => [{ members: [{ userId: 10 }, { userId: 10 }] }],
+                },
             });
             return { tournament: result.tournament, previousBannerUrl: null };
         },
+    }, {
+        create: async (_transaction, notification) => notifications.push(notification),
     });
 
     const updated = await repository.updateOwned(4, 7, {
@@ -130,6 +156,8 @@ test('allows editing an unpublished tournament while keeping it unpublished', as
 
     assert.deepEqual(updateData, { description: 'Updated while unpublished' });
     assert.equal(updated.tournament.description, 'Updated while unpublished');
+    assert.deepEqual(notifications.map(({ userId }) => userId), [10]);
+    assert.equal(notifications[0].title, 'Tournament updated');
     assert.equal(updated.tournament.publicationStatus, 'unpublished');
 });
 

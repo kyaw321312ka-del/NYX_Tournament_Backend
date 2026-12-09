@@ -238,7 +238,7 @@ test('approval marks payment paid and registration confirmed in the same transac
     assert.deepEqual(calls.notifications, [{
         userId: 5,
         title: 'Payment approved',
-        message: 'Your tournament registration payment has been approved.',
+        message: 'Your tournament registration payment has been approved and your registration is confirmed.',
         type: 'PAYMENT',
         relatedEntityType: 'TOURNAMENT_PAYMENT',
         relatedEntityId: 11,

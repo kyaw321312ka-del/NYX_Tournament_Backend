@@ -21,7 +21,21 @@ List responses contain `data` and `pagination`. Notification data includes
 `readAt`, and `createdAt`. A notification not owned by the authenticated user
 returns `404`.
 
-The initial business-event integration creates in-app notifications for the
-registration participants when an administrator approves or rejects their
-payment. Notification creation shares the payment-review transaction, so the
-payment decision and its notifications succeed or fail together.
+Notifications are persisted in-app only; they do not send email, SMS, or push
+messages. The bell refreshes its unread count periodically, and opening it
+loads recent notifications.
+
+Business events currently create notifications as follows:
+
+- A new registration notifies the tournament's creator/admin.
+- A new doubles partner invitation notifies the invited player.
+- Payment approval/rejection notifies registration participants. Approval
+  confirms the registration; a rejected payment leaves it pending.
+- Admin rejection/cancellation of a pending registration notifies its players.
+- Match scheduling/rescheduling and match results notify the match participants.
+- Tournament publication/updates notify players with pending or confirmed
+  registrations.
+
+Each notification is created in the same database transaction as its business
+event, so a failed transaction does not leave a notification for an action that
+did not complete.

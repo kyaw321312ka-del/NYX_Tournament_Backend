@@ -9,15 +9,36 @@ function createSchedulingRepository({
     finalizedAt = null,
     drawStatus = 'PUBLISHED',
 } = {}) {
-    const calls = { history: [], update: [] };
+    const calls = { history: [], update: [], notifications: [] };
     const match = {
         id: 22,
         drawId: 7,
+        roundNumber: 1,
+        matchNumber: 1,
         status: 'PENDING',
         result: null,
         scheduledAt: null,
         location: null,
-        slots: [{ slotNumber: 1, participantId: 31 }, { slotNumber: 2, participantId: 32 }],
+        slots: [
+            {
+                slotNumber: 1,
+                participantId: 31,
+                participant: {
+                    registration: {
+                        members: [{ userId: 7, user: { id: 7, name: 'Player A' } }],
+                    },
+                },
+            },
+            {
+                slotNumber: 2,
+                participantId: 32,
+                participant: {
+                    registration: {
+                        members: [{ userId: 8, user: { id: 8, name: 'Player B' } }],
+                    },
+                },
+            },
+        ],
         ...matchOverrides,
     };
     const transaction = {
@@ -35,7 +56,14 @@ function createSchedulingRepository({
                     configurationSnapshot: {},
                     matches: [{ ...match }],
                 }
-                : { status: drawStatus, finalizedAt }),
+                : {
+                    status: drawStatus,
+                    finalizedAt,
+                    tournamentCategory: {
+                        eventCategory: { name: "Men's Singles" },
+                        tournament: { title: 'NYX Open' },
+                    },
+                }),
         },
         tournamentDrawMatch: {
             findFirst: async () => ({ ...match, slots: match.slots }),
@@ -57,7 +85,11 @@ function createSchedulingRepository({
     };
     return {
         calls,
-        repository: new PrismaTournamentDrawRepository(prisma, new SingleEliminationGenerator()),
+        repository: new PrismaTournamentDrawRepository(
+            prisma,
+            new SingleEliminationGenerator(),
+            { create: async (_transaction, notification) => calls.notifications.push(notification) },
+        ),
     };
 }
 
@@ -173,6 +205,9 @@ test('manually schedules a playable match and records the admin-selected locatio
     assert.equal(calls.history[0].changedBy, 1);
     assert.equal(calls.history[0].previousScheduledAt, null);
     assert.equal(calls.history[0].location, 'Main Sports Complex, Court 1');
+    assert.deepEqual(calls.notifications.map(({ userId }) => userId), [7, 8]);
+    assert.equal(calls.notifications[0].title, 'Match scheduled');
+    assert.match(calls.notifications[0].message, /NYX Open - Men's Singles, round 1, match 1/);
 });
 
 test('starts a scheduled pending match with both participants assigned', async () => {
@@ -687,7 +722,7 @@ test('rejects duplicate registrations or bracket positions before replacing assi
 });
 
 test('records valid scores and advances the winner into the next round', async () => {
-    const calls = { matchUpdates: [], slotUpdates: [] };
+    const calls = { matchUpdates: [], slotUpdates: [], notifications: [] };
     const matches = [
         {
             id: 91,
@@ -696,8 +731,20 @@ test('records valid scores and advances the winner into the next round', async (
             status: 'PENDING',
             winnerParticipantId: null,
             slots: [
-                { id: 901, slotNumber: 1, participantId: 41, sourceMatchId: null },
-                { id: 902, slotNumber: 2, participantId: 42, sourceMatchId: null },
+                {
+                    id: 901,
+                    slotNumber: 1,
+                    participantId: 41,
+                    sourceMatchId: null,
+                    participant: { registration: { members: [{ userId: 7 }] } },
+                },
+                {
+                    id: 902,
+                    slotNumber: 2,
+                    participantId: 42,
+                    sourceMatchId: null,
+                    participant: { registration: { members: [{ userId: 8 }] } },
+                },
             ],
         },
         {
@@ -748,6 +795,10 @@ test('records valid scores and advances the winner into the next round', async (
                             gamesToWin: 2,
                         },
                     },
+                    tournamentCategory: {
+                        eventCategory: { name: "Men's Singles" },
+                        tournament: { title: 'NYX Open' },
+                    },
                 }
                 : drawRecord),
             update: async () => {},
@@ -773,6 +824,7 @@ test('records valid scores and advances the winner into the next round', async (
     const repository = new PrismaTournamentDrawRepository(
         { $transaction: (callback) => callback(transaction) },
         new SingleEliminationGenerator(),
+        { create: async (_transaction, notification) => calls.notifications.push(notification) },
     );
 
     await repository.recordMatchResult(10, 91, [
@@ -794,6 +846,9 @@ test('records valid scores and advances the winner into the next round', async (
         where: { id: 905 },
         data: { participantId: 41 },
     }]);
+    assert.deepEqual(calls.notifications.map(({ userId }) => userId), [7, 8]);
+    assert.equal(calls.notifications[0].title, 'Match result recorded');
+    assert.match(calls.notifications[0].message, /Games: 21-17, 21-19/);
     assert.deepEqual(calls.matchUpdates[1], {
         where: { id: 93 },
         data: { status: 'BYE', winnerParticipantId: 41 },

@@ -125,6 +125,30 @@ function getTournamentCategoryKey(category) {
     return JSON.stringify([category.categoryId, category.ageGroupId ?? null]);
 }
 
+async function notifyTournamentParticipants(notificationService, transaction, tournamentId, title, message) {
+    const registrations = await transaction.tournamentRegistration.findMany({
+        where: {
+            category: { is: { tournamentId } },
+            status: { is: { name: { in: ['pending', 'confirmed'] } } },
+        },
+        select: { members: { select: { userId: true } } },
+    });
+    const userIds = new Set(registrations.flatMap(({ members }) => (
+        members.map(({ userId }) => userId)
+    )));
+
+    for (const userId of userIds) {
+        await notificationService.create(transaction, {
+            userId,
+            title,
+            message,
+            type: 'TOURNAMENT',
+            relatedEntityType: 'TOURNAMENT',
+            relatedEntityId: tournamentId,
+        });
+    }
+}
+
 async function updateTournamentCategories(transaction, tournamentId, categories) {
     const resolvedCategories = await resolveTournamentCategories(transaction, categories);
     const existingCategories = await transaction.tournamentCategory.findMany({
@@ -228,9 +252,10 @@ async function ensureUniqueTournamentTitle(database, title, excludeId = null) {
 }
 
 class PrismaTournamentRepository extends TournamentRepository {
-    constructor(prisma) {
+    constructor(prisma, notificationService) {
         super();
         this.prisma = prisma;
+        this.notificationService = notificationService;
     }
 
     async create(createdBy, data) {
@@ -399,6 +424,13 @@ class PrismaTournamentRepository extends TournamentRepository {
                     data: createData,
                     include: tournamentInclude,
                 });
+                await notifyTournamentParticipants(
+                    this.notificationService,
+                    transaction,
+                    id,
+                    'Tournament updated',
+                    `${tournament.title} has been updated.`,
+                );
                 return {
                     tournament,
                     previousBannerUrl: existing.bannerUrl,
@@ -428,10 +460,20 @@ class PrismaTournamentRepository extends TournamentRepository {
             throw new TournamentError(409, 'Tournament is already published.');
         }
 
-        const record = await this.prisma.tournament.update({
-            where: { id },
-            data: { publicationStatus: PublicationStatus.PUBLISHED },
-            include: tournamentInclude,
+        const record = await this.prisma.$transaction(async (transaction) => {
+            const published = await transaction.tournament.update({
+                where: { id },
+                data: { publicationStatus: PublicationStatus.PUBLISHED },
+                include: tournamentInclude,
+            });
+            await notifyTournamentParticipants(
+                this.notificationService,
+                transaction,
+                id,
+                'Tournament published',
+                `${published.title} is now published.`,
+            );
+            return published;
         });
         return Tournament.fromRecord(record);
     }

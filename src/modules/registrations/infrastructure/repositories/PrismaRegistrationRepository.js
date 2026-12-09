@@ -63,9 +63,10 @@ async function withParticipationConflictHandling(operation) {
 }
 
 class PrismaRegistrationRepository extends RegistrationRepository {
-    constructor(prisma) {
+    constructor(prisma, notificationService) {
         super();
         this.prisma = prisma;
+        this.notificationService = notificationService;
     }
 
     async create({ userId, tournamentCategoryId, members = [], idempotency }) {
@@ -84,7 +85,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                     eventCategory: true,
                     ageGroup: true,
                     tournament: {
-                        select: { publicationStatus: true },
+                        select: { id: true, title: true, createdBy: true, publicationStatus: true },
                     },
                 },
             });
@@ -140,7 +141,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                 create: { name: 'pending' },
             });
 
-            return transaction.tournamentRegistration.create({
+            const registration = await transaction.tournamentRegistration.create({
                 data: {
                     tournamentCategoryId: categoryId,
                     registeredBy: ownerId,
@@ -167,6 +168,15 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                     },
                 },
             });
+            await this.notificationService.create(transaction, {
+                userId: category.tournament.createdBy,
+                title: 'New tournament registration',
+                message: `${registration.creator.name} registered for ${category.tournament.title} - ${category.eventCategory.name}.`,
+                type: 'REGISTRATION',
+                relatedEntityType: 'TOURNAMENT_REGISTRATION',
+                relatedEntityId: registration.id,
+            });
+            return registration;
         };
         const registrationPromise = idempotency
             ? executeIdempotently(this.prisma, {
@@ -198,7 +208,14 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                     include: {
                         eventCategory: true,
                         ageGroup: true,
-                        tournament: { select: { publicationStatus: true } },
+                        tournament: {
+                            select: {
+                                id: true,
+                                title: true,
+                                createdBy: true,
+                                publicationStatus: true,
+                            },
+                        },
                     },
                 }),
                 transaction.user.findUnique({
@@ -274,7 +291,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                 );
             }
 
-            return transaction.tournamentPartnerInvitation.create({
+            const invitation = await transaction.tournamentPartnerInvitation.create({
                 data: {
                     tournamentCategoryId: categoryId,
                     invitedBy: inviterId,
@@ -283,6 +300,15 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                 },
                 include: partnerInvitationInclude,
             });
+            await this.notificationService.create(transaction, {
+                userId: invitedUser.id,
+                title: 'Partner invitation received',
+                message: `${inviter.name} invited you to join ${category.tournament.title} - ${category.eventCategory.name}.`,
+                type: 'PARTNER_INVITATION',
+                relatedEntityType: 'PARTNER_INVITATION',
+                relatedEntityId: invitation.id,
+            });
+            return invitation;
         }, { isolationLevel: 'Serializable' });
 
         return PartnerInvitation.fromRecord(invitation);
@@ -416,7 +442,14 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                     category: {
                         include: {
                             ...partnerInvitationInclude.category.include,
-                            tournament: { select: { publicationStatus: true } },
+                            tournament: {
+                                select: {
+                                    id: true,
+                                    title: true,
+                                    createdBy: true,
+                                    publicationStatus: true,
+                                },
+                            },
                         },
                     },
                 },
@@ -499,7 +532,12 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                     },
                 },
                 include: {
-                    category: { include: { eventCategory: true } },
+                    category: {
+                        include: {
+                            eventCategory: true,
+                            tournament: { select: { id: true, title: true } },
+                        },
+                    },
                     creator: { select: { id: true, name: true } },
                     status: true,
                     payments: { orderBy: { createdAt: 'desc' } },
@@ -509,6 +547,14 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                         },
                     },
                 },
+            });
+            await this.notificationService.create(transaction, {
+                userId: invitation.category.tournament.createdBy,
+                title: 'New tournament registration',
+                message: `${invitation.inviter.name} registered for ${invitation.category.tournament.title} - ${invitation.category.eventCategory.name}.`,
+                type: 'REGISTRATION',
+                relatedEntityType: 'TOURNAMENT_REGISTRATION',
+                relatedEntityId: registration.id,
             });
 
             const updated = await transaction.tournamentPartnerInvitation.updateMany({
@@ -649,6 +695,86 @@ class PrismaRegistrationRepository extends RegistrationRepository {
         }
 
         return Registration.fromRecord(registration);
+    }
+
+    async updateStatus(registrationId, { status, reason }) {
+        const id = Number(registrationId);
+        return this.prisma.$transaction(async (transaction) => {
+            const rows = await transaction.$queryRaw`
+                SELECT id FROM tournament_registrations WHERE id = ${id} FOR UPDATE
+            `;
+            if (!rows.length) {
+                throw new RegistrationError(404, 'Registration not found.');
+            }
+
+            const registration = await transaction.tournamentRegistration.findUnique({
+                where: { id },
+                include: {
+                    status: { select: { name: true } },
+                    category: {
+                        include: {
+                            eventCategory: { select: { name: true } },
+                            tournament: { select: { title: true } },
+                        },
+                    },
+                    members: { select: { userId: true } },
+                    payments: { select: { status: true } },
+                },
+            });
+            if (registration.status.name !== 'pending') {
+                throw new RegistrationError(409, 'Only pending registrations can be rejected or cancelled.');
+            }
+            if (registration.payments.some(({ status: paymentStatus }) => (
+                ['submitted', 'paid'].includes(paymentStatus)
+            ))) {
+                throw new RegistrationError(
+                    409,
+                    'Review or reject the submitted payment before changing registration status.',
+                );
+            }
+
+            const statusRecord = await transaction.tournamentRegistrationStatus.upsert({
+                where: { name: status },
+                update: {},
+                create: { name: status },
+            });
+            const updated = await transaction.tournamentRegistration.update({
+                where: { id },
+                data: { statusId: statusRecord.id },
+                include: {
+                    category: {
+                        include: {
+                            eventCategory: true,
+                            tournament: { select: { id: true, title: true } },
+                        },
+                    },
+                    creator: { select: { id: true, name: true } },
+                    status: true,
+                    payments: { orderBy: { createdAt: 'desc' } },
+                    members: {
+                        include: {
+                            user: { select: { id: true, name: true, email: true } },
+                        },
+                    },
+                },
+            });
+
+            const recipients = new Set(registration.members.map(({ userId }) => userId));
+            const statusLabel = status === 'rejected' ? 'rejected' : 'cancelled';
+            const message = `Your registration for ${registration.category.tournament.title} - ${registration.category.eventCategory.name} was ${statusLabel}.${reason ? ` Reason: ${reason}` : ''}`;
+            for (const userId of recipients) {
+                await this.notificationService.create(transaction, {
+                    userId,
+                    title: `Registration ${statusLabel}`,
+                    message,
+                    type: 'REGISTRATION',
+                    relatedEntityType: 'TOURNAMENT_REGISTRATION',
+                    relatedEntityId: id,
+                });
+            }
+
+            return Registration.fromRecord(updated);
+        }, { isolationLevel: 'Serializable' });
     }
 
     async listStatuses() {

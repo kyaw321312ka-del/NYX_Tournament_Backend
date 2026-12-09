@@ -376,6 +376,7 @@ test('updates existing tournament categories without changing their IDs', async 
             },
             tournamentRegistration: {
                 count: async () => 0,
+                findMany: async () => [],
             },
             tournamentPartnerInvitation: {
                 count: async () => 0,

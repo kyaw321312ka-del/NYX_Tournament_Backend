@@ -8,7 +8,7 @@ const category = {
     eventCategory: { categoryCode: 'MD', name: "Men's Doubles", pairingType: 'doubles' },
     pairingType: 'doubles',
     entryStatus: 'open',
-    tournament: { id: 9, title: 'NYX Open', publicationStatus: 'published' },
+    tournament: { id: 9, title: 'NYX Open', createdBy: 1, publicationStatus: 'published' },
 };
 const inviter = {
     id: 10,
@@ -48,6 +48,7 @@ function createRepository({
         invitationCounts: [],
         categoryLookups: [],
         transactionOptions: [],
+        notifications: [],
     };
     const transaction = {
         $queryRaw: async (strings, ...values) => {
@@ -171,7 +172,9 @@ function createRepository({
     };
 
     return {
-        repository: new PrismaRegistrationRepository(prisma),
+        repository: new PrismaRegistrationRepository(prisma, {
+            create: async (_transaction, notification) => calls.notifications.push(notification),
+        }),
         calls,
     };
 }
@@ -254,6 +257,20 @@ test('creates a verified doubles partner invitation with a 48-hour expiry', asyn
     assert.equal(invitation.inviter.email, inviter.email);
     assert.equal(invitation.invitedUser.email, invitedUser.email);
     assert.ok(invitation.expiresAt.getTime() >= before + 48 * 60 * 60 * 1000);
+    assert.deepEqual(calls.notifications[0], {
+        userId: invitedUser.id,
+        title: 'Partner invitation received',
+        message: "Player A invited you to join NYX Open - Men's Doubles.",
+        type: 'PARTNER_INVITATION',
+        relatedEntityType: 'PARTNER_INVITATION',
+        relatedEntityId: 31,
+    });
+    assert.deepEqual(calls.category[0].include.tournament.select, {
+        id: true,
+        title: true,
+        createdBy: true,
+        publicationStatus: true,
+    });
     assert.deepEqual(calls.invitationCreates[0].data, {
         tournamentCategoryId: category.id,
         invitedBy: inviter.id,
@@ -323,6 +340,14 @@ test('accepting an invitation creates the pending registration and both members 
     assert.equal(registration.status.name, 'pending');
     assert.deepEqual(registration.members.map(({ userId }) => userId), [inviter.id, invitedUser.id]);
     assert.equal(calls.registrationCreates.length, 1);
+    assert.deepEqual(calls.notifications[0], {
+        userId: 1,
+        title: 'New tournament registration',
+        message: "Player A registered for NYX Open - Men's Doubles.",
+        type: 'REGISTRATION',
+        relatedEntityType: 'TOURNAMENT_REGISTRATION',
+        relatedEntityId: 22,
+    });
     assert.deepEqual(calls.registrationCreates[0].data.members.create, [
         { userId: inviter.id },
         { userId: invitedUser.id },

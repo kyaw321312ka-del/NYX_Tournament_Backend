@@ -10,6 +10,7 @@ const ListCategoryPartnerInvitations = require('../modules/registrations/applica
 const AcceptPartnerInvitation = require('../modules/registrations/application/use-cases/AcceptPartnerInvitation');
 const DeclinePartnerInvitation = require('../modules/registrations/application/use-cases/DeclinePartnerInvitation');
 const CancelPartnerInvitation = require('../modules/registrations/application/use-cases/CancelPartnerInvitation');
+const UpdateRegistrationStatus = require('../modules/registrations/application/use-cases/UpdateRegistrationStatus');
 const createRegistrationController = require('../modules/registrations/presentation/controllers/RegistrationController');
 const createRegistrationRouter = require('../modules/registrations/presentation/routes/registrationRoutes');
 const createAdminRegistrationRouter = require('../modules/registrations/presentation/routes/adminRegistrationRoutes');
@@ -18,8 +19,8 @@ const createRequirePlayer = require('../shared/middleware/requirePlayer');
 const createRequireAdmin = require('../shared/middleware/requireAdmin');
 const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
 
-function createRegistrationModule({ prisma, authenticate }) {
-    const registrationRepository = new PrismaRegistrationRepository(prisma);
+function createRegistrationModule({ prisma, authenticate, notificationService }) {
+    const registrationRepository = new PrismaRegistrationRepository(prisma, notificationService);
     const controller = createRegistrationController({
         createRegistration: new CreateRegistration({ registrationRepository }),
         listMyRegistrations: new ListMyRegistrations({ registrationRepository }),
@@ -32,6 +33,7 @@ function createRegistrationModule({ prisma, authenticate }) {
         acceptPartnerInvitation: new AcceptPartnerInvitation({ registrationRepository }),
         declinePartnerInvitation: new DeclinePartnerInvitation({ registrationRepository }),
         cancelPartnerInvitation: new CancelPartnerInvitation({ registrationRepository }),
+        updateRegistrationStatus: new UpdateRegistrationStatus({ registrationRepository }),
     });
 
     const requireAdmin = createRequireAdmin(prisma);
