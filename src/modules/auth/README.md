@@ -28,7 +28,9 @@ tokens; the user must sign in again.
 Update the current player's profile with `PATCH /api/users/me`, for example
 with JSON body `{"clubName":"Yangon Badminton Club","address":"Yangon"}`.
 Use `null` to clear either field. The profile response includes `clubName` and
-`address`.
+`address`. `GET /api/users/me` also includes the player's cumulative ranking
+`points` earned across finalized tournament categories and `rankingPosition`
+among players with points. Equal point totals share a position.
 
 An administrator can review uploaded identity documents with
 `PATCH /api/users/:userId/identity-documents/status`, using an admin bearer

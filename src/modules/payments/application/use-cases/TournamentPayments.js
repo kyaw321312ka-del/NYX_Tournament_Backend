@@ -63,6 +63,14 @@ class TournamentPayments {
         const filename = await this.paymentRepository.findProofFilename(paymentId);
         return this.proofStorage.read(filename);
     }
+
+    async readMyProof(userId, paymentId) {
+        const filename = await this.paymentRepository.findMyProofFilename(
+            userId,
+            paymentId,
+        );
+        return this.proofStorage.read(filename);
+    }
 }
 
 module.exports = TournamentPayments;

@@ -42,7 +42,30 @@ class PrismaUserRepository {
         if (!user) {
             throw new HttpError(404, 'User not found.');
         }
-        return user;
+        const rankingTotals = await this.prisma.tournamentRankingPointAward.groupBy({
+            by: ['userId'],
+            _sum: { points: true },
+        });
+        const rankedPlayers = rankingTotals
+            .map(({ userId: rankedUserId, _sum }) => ({
+                userId: rankedUserId,
+                points: _sum.points ?? 0,
+            }))
+            .sort((first, second) => (
+                second.points - first.points
+                || first.userId - second.userId
+            ));
+        const playerPoints = rankedPlayers.find(({ userId: rankedUserId }) => (
+            rankedUserId === user.id
+        ));
+        const rankingPosition = playerPoints
+            ? rankedPlayers.findIndex(({ points }) => points === playerPoints.points) + 1
+            : null;
+        return {
+            ...user,
+            points: playerPoints?.points ?? 0,
+            rankingPosition,
+        };
     }
 
     async listPlayers({ page, pageSize }) {

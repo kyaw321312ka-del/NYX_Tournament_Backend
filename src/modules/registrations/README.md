@@ -131,7 +131,10 @@ Only an administrator can review submitted payments:
   review.
 - `GET /api/admin/payments?page=1&pageSize=20&status=all` lists payment
   history. Supported statuses are `all`, `submitted`, `paid`, and `rejected`.
-- `GET /api/admin/payments/:id/proof` serves the private screenshot.
+- `GET /api/admin/payments/:id/proof` serves the private screenshot to
+  administrators.
+- `GET /api/payments/:id/proof` serves the screenshot to the player who created
+  the payment's registration.
 - `PATCH /api/admin/payments/:id/verify` marks the payment `paid` and its
   registration `confirmed`.
 - `PATCH /api/admin/payments/:id/reject` rejects a payment and requires a JSON

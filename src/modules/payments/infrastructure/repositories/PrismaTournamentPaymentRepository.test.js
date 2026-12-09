@@ -106,6 +106,44 @@ test('snapshots category entry fee and creates a submitted payment', async () =>
     assert.equal(calls.create[0].data.accountNumber, '09XXXXXXXXX');
 });
 
+test('allows players to read only payment proofs from their own registrations', async (t) => {
+    await t.test('returns the proof filename for the registration creator', async () => {
+        let query;
+        const repository = new PrismaTournamentPaymentRepository({
+            tournamentPayment: {
+                findFirst: async (args) => {
+                    query = args;
+                    return { proofImageUrl: 'proof.png' };
+                },
+            },
+        });
+
+        const filename = await repository.findMyProofFilename(5, 11);
+
+        assert.equal(filename, 'proof.png');
+        assert.deepEqual(query, {
+            where: {
+                id: 11,
+                registration: { registeredBy: 5 },
+            },
+            select: { proofImageUrl: true },
+        });
+    });
+
+    await t.test('returns not found when the payment does not belong to the player', async () => {
+        const repository = new PrismaTournamentPaymentRepository({
+            tournamentPayment: {
+                findFirst: async () => null,
+            },
+        });
+
+        await assert.rejects(
+            repository.findMyProofFilename(8, 11),
+            { statusCode: 404 },
+        );
+    });
+});
+
 test('allows only the registration creator and prevents duplicate active payments', async (t) => {
     await t.test('rejects a non-creator', async () => {
         const { repository, calls } = createSubmitRepository({

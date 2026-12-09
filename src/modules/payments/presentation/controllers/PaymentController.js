@@ -94,6 +94,20 @@ function createPaymentController({ tournamentPayments }) {
                 return next(error);
             }
         },
+
+        async getMyProof(req, res, next) {
+            try {
+                const proof = await tournamentPayments.readMyProof(
+                    req.auth.userId,
+                    req.validatedParams.id,
+                );
+                res.set('Content-Type', proof.contentType);
+                res.set('Cache-Control', 'private, no-store');
+                return res.status(200).send(proof.buffer);
+            } catch (error) {
+                return next(error);
+            }
+        },
     };
 }
 

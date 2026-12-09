@@ -25,6 +25,13 @@ function createPaymentRouter({ controller, schemas, authenticate, requireAdmin, 
         controller.listMine,
     );
     router.get(
+        '/payments/:id/proof',
+        authenticate,
+        requirePlayer,
+        validate(schemas.paymentIdSchema, 'params'),
+        controller.getMyProof,
+    );
+    router.get(
         '/admin/payments',
         authenticate,
         requireAdmin,

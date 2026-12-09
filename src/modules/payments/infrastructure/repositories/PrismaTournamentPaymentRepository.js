@@ -297,6 +297,20 @@ class PrismaTournamentPaymentRepository {
         }
         return payment.proofImageUrl;
     }
+
+    async findMyProofFilename(userId, paymentId) {
+        const payment = await this.prisma.tournamentPayment.findFirst({
+            where: {
+                id: Number(paymentId),
+                registration: { registeredBy: Number(userId) },
+            },
+            select: { proofImageUrl: true },
+        });
+        if (!payment) {
+            throw new PaymentError(404, 'Payment not found.');
+        }
+        return payment.proofImageUrl;
+    }
 }
 
 module.exports = PrismaTournamentPaymentRepository;

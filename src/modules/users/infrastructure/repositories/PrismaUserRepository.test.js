@@ -4,6 +4,7 @@ const PrismaUserRepository = require('./PrismaUserRepository');
 
 test('loads only the authenticated user account fields for their profile', async () => {
     let query;
+    let rankingQuery;
     const user = {
         id: 7,
         name: 'Test Player',
@@ -17,17 +18,35 @@ test('loads only the authenticated user account fields for their profile', async
                 return user;
             },
         },
+        tournamentRankingPointAward: {
+            groupBy: async (args) => {
+                rankingQuery = args;
+                return [
+                    { userId: 7, _sum: { points: 1250 } },
+                    { userId: 2, _sum: { points: 2000 } },
+                    { userId: 9, _sum: { points: 1250 } },
+                ];
+            },
+        },
     });
 
     const result = await repository.getAccountProfile('7');
 
-    assert.equal(result, user);
+    assert.deepEqual(result, {
+        ...user,
+        points: 1250,
+        rankingPosition: 2,
+    });
     assert.equal(query.where.id, 7);
     assert.equal(query.select.passwordHash, undefined);
     assert.deepEqual(query.select.identityDocuments.select, {
         frontImageUrl: true,
         backImageUrl: true,
         verificationStatus: true,
+    });
+    assert.deepEqual(rankingQuery, {
+        by: ['userId'],
+        _sum: { points: true },
     });
 });
 

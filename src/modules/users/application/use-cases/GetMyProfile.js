@@ -7,7 +7,11 @@ class GetMyProfile {
 
     async execute(userId) {
         const user = await this.userRepository.getAccountProfile(userId);
-        return User.fromRecord(user).toAccountProfile();
+        return {
+            ...User.fromRecord(user).toAccountProfile(),
+            points: user.points ?? 0,
+            rankingPosition: user.rankingPosition ?? null,
+        };
     }
 }
 
