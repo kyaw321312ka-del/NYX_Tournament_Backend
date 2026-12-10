@@ -155,7 +155,7 @@ test('lists player rows with cumulative points and identity-review status', asyn
                         name: 'Min Thant',
                         email: 'minthant@example.com',
                         phno: '09250123789',
-                        profile: { clubName: 'Yangon Badminton Club' },
+                        profile: { clubName: 'Yangon Badminton Club', gender: 'male' },
                         identityDocuments: { verificationStatus: 'approved' },
                     },
                     {
@@ -163,7 +163,7 @@ test('lists player rows with cumulative points and identity-review status', asyn
                         name: 'Aung Myo',
                         email: 'aungmyo@example.com',
                         phno: '09252998877',
-                        profile: { clubName: 'Mandalay Heroes Club' },
+                        profile: { clubName: 'Mandalay Heroes Club', gender: 'female' },
                         identityDocuments: { verificationStatus: 'pending' },
                     },
                 ];
@@ -215,6 +215,7 @@ test('lists player rows with cumulative points and identity-review status', asyn
             id: 8842,
             playerId: '#NYX-8842',
             athleteName: 'Min Thant',
+            gender: 'male',
             teamClub: 'Yangon Badminton Club',
             contactEmail: 'minthant@example.com',
             phoneNumber: '09250123789',
@@ -225,6 +226,7 @@ test('lists player rows with cumulative points and identity-review status', asyn
             id: 8843,
             playerId: '#NYX-8843',
             athleteName: 'Aung Myo',
+            gender: 'female',
             teamClub: 'Mandalay Heroes Club',
             contactEmail: 'aungmyo@example.com',
             phoneNumber: '09252998877',
