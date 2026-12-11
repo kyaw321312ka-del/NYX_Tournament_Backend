@@ -15,6 +15,21 @@ function createPaymentController({ tournamentPayments }) {
             }
         },
 
+        async submitForNewRegistration(req, res, next) {
+            try {
+                const payment = await tournamentPayments.submitForNewSinglesRegistration(
+                    req.auth.userId,
+                    req.validatedBody.tournamentCategoryId,
+                    req.validatedBody,
+                    req.file,
+                    req.idempotency,
+                );
+                return res.status(201).json({ success: true, data: payment.toJSON() });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
         async listMine(req, res, next) {
             try {
                 const result = await tournamentPayments.listMine(req.auth.userId, req.validatedQuery);

@@ -14,6 +14,10 @@ const submitPaymentSchema = z.object({
         .transform((value) => value || null),
 });
 
+const submitNewRegistrationPaymentSchema = submitPaymentSchema.extend({
+    tournamentCategoryId: z.coerce.number().int().positive(),
+});
+
 const listPaymentHistorySchema = z.object({
     page: z.coerce.number().int().positive().default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -33,6 +37,7 @@ module.exports = {
     paymentIdSchema,
     registrationIdSchema,
     submitPaymentSchema,
+    submitNewRegistrationPaymentSchema,
     listPaymentHistorySchema,
     listAdminPaymentsSchema,
     rejectPaymentSchema,

@@ -10,6 +10,16 @@ function createPaymentRouter({ controller, schemas, authenticate, requireAdmin, 
     const limitPaymentSubmissions = createPlayerRateLimiter();
 
     router.post(
+        '/registrations/payments',
+        authenticate,
+        requirePlayer,
+        limitPaymentSubmissions,
+        parsePaymentProof,
+        validate(schemas.submitNewRegistrationPaymentSchema),
+        requireIdempotencyKey,
+        controller.submitForNewRegistration,
+    );
+    router.post(
         '/registrations/:registrationId/payments',
         authenticate,
         requirePlayer,

@@ -106,6 +106,119 @@ test('snapshots category entry fee and creates a submitted payment', async () =>
     assert.equal(calls.create[0].data.accountNumber, '09XXXXXXXXX');
 });
 
+test('creates a new singles registration, its notification, and payment in one serializable transaction', async () => {
+    const calls = { registration: null, payment: null, notification: null, isolationLevel: null };
+    const registration = {
+        id: 20,
+        registeredBy: 5,
+        registeredAt: new Date('2026-11-08T00:00:00Z'),
+        status: { name: 'pending' },
+        category: {
+            id: 3,
+            eventCategory: {
+                categoryCode: 'MS',
+                name: "Men's Singles",
+                pairingType: 'singles',
+            },
+            entryFee: '50000.00',
+            tournament: { id: 2, title: 'NYX Open' },
+        },
+        creator: { id: 5, name: 'Player', email: 'player@example.com' },
+        members: [],
+    };
+    const transaction = {
+        $queryRaw: async () => [{ id: 1 }],
+        tournamentCategory: {
+            findUnique: async () => ({
+                id: 3,
+                entryStatus: 'open',
+                ageGroup: null,
+                eventCategory: {
+                    categoryCode: 'MS',
+                    name: "Men's Singles",
+                    pairingType: 'singles',
+                },
+                tournament: {
+                    id: 2,
+                    title: 'NYX Open',
+                    createdBy: 99,
+                    publicationStatus: 'published',
+                },
+            }),
+        },
+        user: {
+            findUnique: async () => ({
+                id: 5,
+                name: 'Player',
+                emailVerifiedAt: new Date(),
+                profile: { gender: 'male', birthday: null },
+            }),
+        },
+        tournamentRegistration: {
+            findFirst: async () => null,
+            findUnique: async () => ({
+                registeredBy: 5,
+                status: { name: 'pending' },
+                category: { entryFee: '50000.00' },
+            }),
+            create: async (args) => {
+                calls.registration = args;
+                return { id: 20 };
+            },
+        },
+        tournamentRegistrationStatus: {
+            upsert: async () => ({ id: 1 }),
+        },
+        paymentMethod: {
+            findUnique: async () => ({
+                id: 4,
+                paymentMethodName: 'K Pay',
+                accountName: 'NYX Tournament',
+                accountNumber: '09XXXXXXXXX',
+                isActive: true,
+            }),
+        },
+        tournamentPayment: {
+            findFirst: async () => null,
+            create: async (args) => {
+                calls.payment = args;
+                return paymentRecord({
+                    ...args.data,
+                    registrationId: 20,
+                    registration,
+                });
+            },
+        },
+    };
+    const prisma = {
+        $transaction: async (callback, options) => {
+            calls.isolationLevel = options.isolationLevel;
+            return callback(transaction);
+        },
+    };
+    const notificationService = {
+        create: async (tx, notification) => {
+            assert.equal(tx, transaction);
+            calls.notification = notification;
+        },
+    };
+    const repository = new PrismaTournamentPaymentRepository(prisma, notificationService);
+
+    const payment = await repository.submitForNewSinglesRegistration({
+        userId: 5,
+        tournamentCategoryId: 3,
+        paymentMethodId: 4,
+        proofImageUrl: 'proof.png',
+        transactionReference: 'TX-123',
+    });
+
+    assert.equal(payment.registrationId, 20);
+    assert.equal(calls.registration.data.members.create[0].userId, 5);
+    assert.equal(calls.payment.data.registrationId, 20);
+    assert.equal(calls.notification.relatedEntityId, 20);
+    assert.equal(calls.isolationLevel, 'Serializable');
+});
+
 test('allows players to read only payment proofs from their own registrations', async (t) => {
     await t.test('returns the proof filename for the registration creator', async () => {
         let query;

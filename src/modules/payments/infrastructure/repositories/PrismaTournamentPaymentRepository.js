@@ -1,6 +1,8 @@
 const TournamentPayment = require('../../domain/entities/TournamentPayment');
 const PaymentError = require('../../domain/errors/PaymentError');
 const executeIdempotently = require('../../../../shared/idempotency/executeIdempotently');
+const RegistrationEligibilityService = require('../../../registrations/domain/services/RegistrationEligibilityService');
+const PairingType = require('../../../tournaments/domain/enums/PairingType');
 
 const paymentInclude = {
     registration: {
@@ -21,6 +23,81 @@ const paymentInclude = {
         },
     },
 };
+const eligibilityService = new RegistrationEligibilityService();
+
+async function createSubmittedPayment(transaction, {
+    ownerId,
+    registrationId,
+    paymentMethodId,
+    proofImageUrl,
+    transactionReference,
+}) {
+    const rows = await transaction.$queryRaw`
+        SELECT id FROM tournament_registrations WHERE id = ${registrationId} FOR UPDATE
+    `;
+    if (!rows.length) {
+        throw new PaymentError(404, 'Registration not found.');
+    }
+
+    const registration = await transaction.tournamentRegistration.findUnique({
+        where: { id: registrationId },
+        include: {
+            status: { select: { name: true } },
+            category: { select: { entryFee: true } },
+        },
+    });
+    if (registration.registeredBy !== ownerId) {
+        throw new PaymentError(403, 'Only the registration creator can submit its payment.');
+    }
+    if (registration.status.name !== 'pending') {
+        throw new PaymentError(409, 'Payment can only be submitted for a pending registration.');
+    }
+
+    const methodRows = await transaction.$queryRaw`
+        SELECT id FROM payment_methods WHERE id = ${paymentMethodId} FOR UPDATE
+    `;
+    if (!methodRows.length) {
+        throw new PaymentError(404, 'Payment method not found.');
+    }
+    const paymentMethod = await transaction.paymentMethod.findUnique({
+        where: { id: paymentMethodId },
+    });
+    if (!paymentMethod.isActive) {
+        throw new PaymentError(409, 'This payment method is inactive.');
+    }
+
+    const existing = await transaction.tournamentPayment.findFirst({
+        where: {
+            registrationId,
+            status: { in: ['submitted', 'paid'] },
+        },
+        select: { id: true, status: true },
+    });
+    if (existing) {
+        throw new PaymentError(
+            409,
+            existing.status === 'paid'
+                ? 'This registration already has a paid payment.'
+                : 'A payment screenshot is already awaiting verification.',
+        );
+    }
+
+    return transaction.tournamentPayment.create({
+        data: {
+            registrationId,
+            paymentMethodId,
+            paymentMethodName: paymentMethod.paymentMethodName,
+            accountName: paymentMethod.accountName,
+            accountNumber: paymentMethod.accountNumber,
+            amount: registration.category.entryFee,
+            currency: 'MMK',
+            proofImageUrl,
+            transactionReference,
+            status: 'submitted',
+        },
+        include: paymentInclude,
+    });
+}
 
 class PrismaTournamentPaymentRepository {
     constructor(prisma, notificationService) {
@@ -39,73 +116,13 @@ class PrismaTournamentPaymentRepository {
         const id = Number(registrationId);
         const ownerId = Number(userId);
         const methodId = Number(paymentMethodId);
-        const submitPayment = async (transaction) => {
-            const rows = await transaction.$queryRaw`
-                SELECT id FROM tournament_registrations WHERE id = ${id} FOR UPDATE
-            `;
-            if (!rows.length) {
-                throw new PaymentError(404, 'Registration not found.');
-            }
-
-            const registration = await transaction.tournamentRegistration.findUnique({
-                where: { id },
-                include: {
-                    status: { select: { name: true } },
-                    category: { select: { entryFee: true } },
-                },
-            });
-            if (registration.registeredBy !== ownerId) {
-                throw new PaymentError(403, 'Only the registration creator can submit its payment.');
-            }
-            if (registration.status.name !== 'pending') {
-                throw new PaymentError(409, 'Payment can only be submitted for a pending registration.');
-            }
-
-            const methodRows = await transaction.$queryRaw`
-                SELECT id FROM payment_methods WHERE id = ${methodId} FOR UPDATE
-            `;
-            if (!methodRows.length) {
-                throw new PaymentError(404, 'Payment method not found.');
-            }
-            const paymentMethod = await transaction.paymentMethod.findUnique({
-                where: { id: methodId },
-            });
-            if (!paymentMethod.isActive) {
-                throw new PaymentError(409, 'This payment method is inactive.');
-            }
-
-            const existing = await transaction.tournamentPayment.findFirst({
-                where: {
-                    registrationId: id,
-                    status: { in: ['submitted', 'paid'] },
-                },
-                select: { id: true, status: true },
-            });
-            if (existing) {
-                throw new PaymentError(
-                    409,
-                    existing.status === 'paid'
-                        ? 'This registration already has a paid payment.'
-                        : 'A payment screenshot is already awaiting verification.',
-                );
-            }
-
-            return transaction.tournamentPayment.create({
-                data: {
-                    registrationId: id,
-                    paymentMethodId: methodId,
-                    paymentMethodName: paymentMethod.paymentMethodName,
-                    accountName: paymentMethod.accountName,
-                    accountNumber: paymentMethod.accountNumber,
-                    amount: registration.category.entryFee,
-                    currency: 'MMK',
-                    proofImageUrl,
-                    transactionReference,
-                    status: 'submitted',
-                },
-                include: paymentInclude,
-            });
-        };
+        const submitPayment = (transaction) => createSubmittedPayment(transaction, {
+            ownerId,
+            registrationId: id,
+            paymentMethodId: methodId,
+            proofImageUrl,
+            transactionReference,
+        });
         const payment = idempotency
             ? await executeIdempotently(this.prisma, {
                 userId: ownerId,
@@ -116,6 +133,117 @@ class PrismaTournamentPaymentRepository {
                 fromResponse: TournamentPayment.fromJSON,
             })
             : await this.prisma.$transaction(submitPayment, { isolationLevel: 'Serializable' });
+
+        return payment instanceof TournamentPayment ? payment : TournamentPayment.fromRecord(payment);
+    }
+
+    async submitForNewSinglesRegistration({
+        userId,
+        tournamentCategoryId,
+        paymentMethodId,
+        proofImageUrl,
+        transactionReference,
+        idempotency,
+    }) {
+        const ownerId = Number(userId);
+        const categoryId = Number(tournamentCategoryId);
+        const methodId = Number(paymentMethodId);
+        const createRegistrationAndPayment = async (transaction) => {
+            await transaction.$queryRaw`
+                SELECT id FROM tournament_categories WHERE id = ${categoryId} FOR UPDATE
+            `;
+            const category = await transaction.tournamentCategory.findUnique({
+                where: { id: categoryId },
+                include: {
+                    eventCategory: true,
+                    ageGroup: true,
+                    tournament: {
+                        select: { id: true, title: true, createdBy: true, publicationStatus: true },
+                    },
+                },
+            });
+            if (!category) {
+                throw new PaymentError(404, 'Tournament category not found.');
+            }
+
+            const categoryRule = eligibilityService.validateCategory(category);
+            if (categoryRule.pairingType !== PairingType.SINGLES) {
+                throw new PaymentError(
+                    400,
+                    'Doubles registrations require an accepted partner invitation before payment.',
+                );
+            }
+
+            const player = await transaction.user.findUnique({
+                where: { id: ownerId },
+                select: {
+                    id: true,
+                    name: true,
+                    emailVerifiedAt: true,
+                    profile: { select: { gender: true, birthday: true } },
+                },
+            });
+            eligibilityService.validatePlayers(category, [player]);
+
+            const existingRegistration = await transaction.tournamentRegistration.findFirst({
+                where: {
+                    tournamentCategoryId: categoryId,
+                    status: { is: { name: { in: ['pending', 'confirmed'] } } },
+                    members: { some: { userId: ownerId } },
+                },
+                select: { id: true },
+            });
+            if (existingRegistration) {
+                throw new PaymentError(
+                    409,
+                    'An active registration already exists. Submit payment for that registration instead.',
+                );
+            }
+
+            const status = await transaction.tournamentRegistrationStatus.upsert({
+                where: { name: 'pending' },
+                update: {},
+                create: { name: 'pending' },
+            });
+            const registration = await transaction.tournamentRegistration.create({
+                data: {
+                    tournamentCategoryId: categoryId,
+                    registeredBy: ownerId,
+                    statusId: status.id,
+                    members: { create: [{ userId: ownerId }] },
+                },
+                select: { id: true },
+            });
+            await this.notificationService.create(transaction, {
+                userId: category.tournament.createdBy,
+                title: 'New tournament registration',
+                message: `${player.name} registered for ${category.tournament.title} - ${category.eventCategory.name}.`,
+                type: 'REGISTRATION',
+                relatedEntityType: 'TOURNAMENT_REGISTRATION',
+                relatedEntityId: registration.id,
+            });
+
+            return createSubmittedPayment(transaction, {
+                ownerId,
+                registrationId: registration.id,
+                paymentMethodId: methodId,
+                proofImageUrl,
+                transactionReference,
+            });
+        };
+        const payment = idempotency
+            ? await executeIdempotently(this.prisma, {
+                userId: ownerId,
+                ...idempotency,
+                responseStatus: 201,
+                execute: createRegistrationAndPayment,
+                toResponse: (record) => TournamentPayment.fromRecord(record).toJSON(),
+                fromResponse: TournamentPayment.fromJSON,
+            })
+            : await this.prisma.$transaction(
+                createRegistrationAndPayment,
+                { isolationLevel: 'Serializable' },
+            );
 
         return payment instanceof TournamentPayment ? payment : TournamentPayment.fromRecord(payment);
     }

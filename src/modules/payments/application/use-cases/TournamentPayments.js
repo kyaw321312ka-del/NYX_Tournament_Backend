@@ -1,3 +1,25 @@
+async function submitWithProof(proofStorage, file, submitPayment) {
+    const proofFilename = await proofStorage.save(file.buffer);
+    try {
+        const payment = await submitPayment(proofFilename);
+        if (payment.proofImageUrl !== proofFilename) {
+            try {
+                await proofStorage.remove(proofFilename);
+            } catch (cleanupError) {
+                console.error('Failed to remove a replayed payment screenshot:', cleanupError);
+            }
+        }
+        return payment;
+    } catch (error) {
+        try {
+            await proofStorage.remove(proofFilename);
+        } catch (cleanupError) {
+            console.error('Failed to remove an unreferenced payment screenshot:', cleanupError);
+        }
+        throw error;
+    }
+}
+
 class TournamentPayments {
     constructor({ paymentRepository, proofStorage }) {
         this.paymentRepository = paymentRepository;
@@ -5,32 +27,29 @@ class TournamentPayments {
     }
 
     async submit(userId, registrationId, input, file, idempotency) {
-        const proofFilename = await this.proofStorage.save(file.buffer);
-        try {
-            const payment = await this.paymentRepository.submit({
+        return submitWithProof(this.proofStorage, file, (proofImageUrl) =>
+            this.paymentRepository.submit({
                 userId,
                 registrationId,
                 paymentMethodId: input.paymentMethodId,
-                proofImageUrl: proofFilename,
+                proofImageUrl,
                 transactionReference: input.transactionReference,
                 idempotency,
-            });
-            if (payment.proofImageUrl !== proofFilename) {
-                try {
-                    await this.proofStorage.remove(proofFilename);
-                } catch (cleanupError) {
-                    console.error('Failed to remove a replayed payment screenshot:', cleanupError);
-                }
-            }
-            return payment;
-        } catch (error) {
-            try {
-                await this.proofStorage.remove(proofFilename);
-            } catch (cleanupError) {
-                console.error('Failed to remove an unreferenced payment screenshot:', cleanupError);
-            }
-            throw error;
-        }
+            }),
+        );
+    }
+
+    async submitForNewSinglesRegistration(userId, tournamentCategoryId, input, file, idempotency) {
+        return submitWithProof(this.proofStorage, file, (proofImageUrl) =>
+            this.paymentRepository.submitForNewSinglesRegistration({
+                userId,
+                tournamentCategoryId,
+                paymentMethodId: input.paymentMethodId,
+                proofImageUrl,
+                transactionReference: input.transactionReference,
+                idempotency,
+            }),
+        );
     }
 
     list(query) {

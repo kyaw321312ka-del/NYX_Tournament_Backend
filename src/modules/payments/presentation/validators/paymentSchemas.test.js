@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
     submitPaymentSchema,
+    submitNewRegistrationPaymentSchema,
     listPaymentHistorySchema,
     rejectPaymentSchema,
 } = require('./paymentSchemas');
@@ -19,6 +20,24 @@ test('payment submission requires a method and normalizes its optional transacti
         transactionReference: null,
     });
     assert.equal(submitPaymentSchema.safeParse({}).success, false);
+});
+
+test('new-registration payment requires a valid tournament category', () => {
+    assert.deepEqual(submitNewRegistrationPaymentSchema.parse({
+        tournamentCategoryId: '23',
+        paymentMethodId: '4',
+    }), {
+        tournamentCategoryId: 23,
+        paymentMethodId: 4,
+        transactionReference: null,
+    });
+    assert.equal(
+        submitNewRegistrationPaymentSchema.safeParse({
+            tournamentCategoryId: 0,
+            paymentMethodId: 4,
+        }).success,
+        false,
+    );
 });
 
 test('payment history paging has defaults', () => {

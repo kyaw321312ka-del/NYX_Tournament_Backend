@@ -12,6 +12,7 @@ test('players can request their own payment proof through the authenticated rout
     app.use('/api', createPaymentRouter({
         controller: {
             submit: (_req, res) => res.sendStatus(204),
+            submitForNewRegistration: (_req, res) => res.sendStatus(204),
             listMine: (_req, res) => res.sendStatus(204),
             getMyProof: (req, res) => {
                 calls.userId = req.auth.userId;
@@ -61,11 +62,68 @@ test('players can request their own payment proof through the authenticated rout
     });
 });
 
+test('accepts a multipart atomic singles registration and payment submission', async (t) => {
+    let submittedBody;
+    const app = express();
+    app.use('/api', createPaymentRouter({
+        controller: {
+            submit: (_req, res) => res.sendStatus(204),
+            submitForNewRegistration: (req, res) => {
+                submittedBody = req.validatedBody;
+                res.status(201).json({ success: true });
+            },
+            listMine: (_req, res) => res.sendStatus(204),
+            getMyProof: (_req, res) => res.sendStatus(204),
+            listAdmin: (_req, res) => res.sendStatus(204),
+            listPending: (_req, res) => res.sendStatus(204),
+            getProof: (_req, res) => res.sendStatus(204),
+            verify: (_req, res) => res.sendStatus(204),
+            reject: (_req, res) => res.sendStatus(204),
+        },
+        schemas,
+        authenticate: (req, _res, next) => {
+            req.auth = { userId: 5 };
+            next();
+        },
+        requirePlayer: (_req, _res, next) => next(),
+        requireAdmin: (_req, _res, next) => next(),
+    }));
+    app.use((error, _req, res, _next) => {
+        res.status(error.statusCode || 500).json({ message: error.message });
+    });
+
+    const server = http.createServer(app);
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+    }));
+
+    const formData = new FormData();
+    formData.append('tournamentCategoryId', '23');
+    formData.append('paymentMethodId', '4');
+    formData.append('proof', new Blob(['image']), 'proof.png');
+    const response = await fetch(
+        `http://127.0.0.1:${server.address().port}/api/registrations/payments`,
+        {
+            method: 'POST',
+            headers: { 'Idempotency-Key': 'atomic-submit-1' },
+            body: formData,
+        },
+    );
+
+    const responseBody = await response.json();
+    assert.equal(response.status, 201, JSON.stringify(responseBody));
+    assert.equal(submittedBody.tournamentCategoryId, 23);
+    assert.equal(submittedBody.paymentMethodId, 4);
+});
+
 test('limits payment proof submissions to five attempts per player', async (t) => {
     const app = express();
     app.use('/api', createPaymentRouter({
         controller: {
             submit: (_req, res) => res.sendStatus(201),
+            submitForNewRegistration: (_req, res) => res.sendStatus(201),
             listMine: (_req, res) => res.sendStatus(204),
             getMyProof: (_req, res) => res.sendStatus(204),
             listAdmin: (_req, res) => res.sendStatus(204),
