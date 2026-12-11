@@ -126,7 +126,7 @@ class PrismaTournamentPaymentRepository {
             this.prisma.tournamentPayment.findMany({
                 where,
                 include: paymentInclude,
-                orderBy: { createdAt: 'asc' },
+                orderBy: { createdAt: 'desc' },
                 skip: (page - 1) * pageSize,
                 take: pageSize,
             }),

@@ -355,6 +355,7 @@ test('lists all admin payment statuses with filtering and pagination', async () 
 
     assert.deepEqual(calls.findMany.where, {});
     assert.deepEqual(calls.count.where, {});
+    assert.deepEqual(calls.findMany.orderBy, { createdAt: 'desc' });
     assert.equal(calls.findMany.skip, 10);
     assert.equal(calls.findMany.take, 10);
     assert.equal(result.pagination.total, 24);
