@@ -60,3 +60,49 @@ test('players can request their own payment proof through the authenticated rout
         paymentId: 11,
     });
 });
+
+test('limits payment proof submissions to five attempts per player', async (t) => {
+    const app = express();
+    app.use('/api', createPaymentRouter({
+        controller: {
+            submit: (_req, res) => res.sendStatus(201),
+            listMine: (_req, res) => res.sendStatus(204),
+            getMyProof: (_req, res) => res.sendStatus(204),
+            listAdmin: (_req, res) => res.sendStatus(204),
+            listPending: (_req, res) => res.sendStatus(204),
+            getProof: (_req, res) => res.sendStatus(204),
+            verify: (_req, res) => res.sendStatus(204),
+            reject: (_req, res) => res.sendStatus(204),
+        },
+        schemas,
+        authenticate(req, _res, next) {
+            req.auth = { userId: Number(req.get('x-player-id') || 1) };
+            next();
+        },
+        requirePlayer: (_req, _res, next) => next(),
+        requireAdmin: (_req, _res, next) => next(),
+    }));
+    app.use((error, _req, res, _next) => {
+        res.status(error.statusCode || 500).json({ message: error.message });
+    });
+
+    const server = http.createServer(app);
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+    }));
+
+    const url = `http://127.0.0.1:${server.address().port}/api/registrations/7/payments`;
+    const submit = (playerId) => fetch(url, {
+        method: 'POST',
+        headers: { 'X-Player-Id': String(playerId) },
+    });
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        assert.equal((await submit(1)).status, 400);
+    }
+
+    assert.equal((await submit(1)).status, 429);
+    assert.equal((await submit(2)).status, 400);
+});

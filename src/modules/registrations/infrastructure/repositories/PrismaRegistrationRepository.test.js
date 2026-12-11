@@ -368,6 +368,111 @@ test('prevents cancelling a registration while its payment is still submitted', 
     );
 });
 
+test('cancels a rejected doubles registration for partner replacement and preserves its payment', async () => {
+    const calls = { update: [], notifications: [] };
+    const registration = {
+        id: 21,
+        registeredBy: 7,
+        status: { name: 'pending' },
+        category: {
+            eventCategory: {
+                name: 'Mixed Doubles',
+                pairingType: 'mixed_doubles',
+            },
+            tournament: { title: 'NYX Open' },
+        },
+        members: [{ userId: 7 }, { userId: 8 }],
+        payments: [{ status: 'rejected' }],
+    };
+    const repository = new PrismaRegistrationRepository({
+        $transaction: async (callback) => callback({
+            $queryRaw: async () => [{ id: 21 }],
+            tournamentRegistration: {
+                findUnique: async () => registration,
+                update: async ({ data }) => {
+                    calls.update.push(data);
+                    return {
+                        ...registration,
+                        status: { id: data.statusId, name: 'cancelled' },
+                    };
+                },
+            },
+            tournamentRegistrationStatus: {
+                upsert: async ({ where }) => ({ id: 9, name: where.name }),
+            },
+        }),
+    }, {
+        create: async (_transaction, notification) => calls.notifications.push(notification),
+    });
+
+    const cancelled = await repository.cancelRejectedDoublesRegistration(7, 21);
+
+    assert.equal(cancelled.status.name, 'cancelled');
+    assert.deepEqual(calls.update, [{ statusId: 9 }]);
+    assert.equal(registration.payments[0].status, 'rejected');
+    assert.deepEqual(calls.notifications.map(({ userId }) => userId), [7, 8]);
+    assert.ok(calls.notifications.every(({ message, relatedEntityId }) => (
+        message.includes('cancelled so a new partner can be invited')
+        && relatedEntityId === 21
+    )));
+});
+
+test('rejects partner replacement for other owners, non-doubles, and payments not rejected', async (t) => {
+    const validRegistration = {
+        id: 21,
+        registeredBy: 7,
+        status: { name: 'pending' },
+        category: {
+            eventCategory: { name: 'Mixed Doubles', pairingType: 'mixed_doubles' },
+            tournament: { title: 'NYX Open' },
+        },
+        members: [{ userId: 7 }, { userId: 8 }],
+        payments: [{ status: 'rejected' }],
+    };
+    const makeRepository = (registration) => new PrismaRegistrationRepository({
+        $transaction: async (callback) => callback({
+            $queryRaw: async () => [{ id: 21 }],
+            tournamentRegistration: {
+                findUnique: async () => registration,
+                update: async () => assert.fail('Invalid partner replacement must not cancel a registration.'),
+            },
+            tournamentRegistrationStatus: {
+                upsert: async () => assert.fail('Invalid partner replacement must not change registration status.'),
+            },
+        }),
+    }, { create: async () => assert.fail('Invalid partner replacement must not notify.') });
+
+    await t.test('does not expose another player registration', async () => {
+        await assert.rejects(
+            makeRepository(validRegistration).cancelRejectedDoublesRegistration(9, 21),
+            { statusCode: 404 },
+        );
+    });
+
+    await t.test('requires a doubles category', async () => {
+        await assert.rejects(
+            makeRepository({
+                ...validRegistration,
+                category: {
+                    ...validRegistration.category,
+                    eventCategory: { name: "Men's Singles", pairingType: 'singles' },
+                },
+            }).cancelRejectedDoublesRegistration(7, 21),
+            { statusCode: 400 },
+        );
+    });
+
+    await t.test('requires the latest payment to be rejected', async () => {
+        await assert.rejects(
+            makeRepository({
+                ...validRegistration,
+                payments: [{ status: 'submitted' }],
+            }).cancelRejectedDoublesRegistration(7, 21),
+            { statusCode: 409 },
+        );
+    });
+});
+
 test('lists all admin registrations with a status filter, pagination, and tournament details', async () => {
     const calls = {};
     const prisma = {

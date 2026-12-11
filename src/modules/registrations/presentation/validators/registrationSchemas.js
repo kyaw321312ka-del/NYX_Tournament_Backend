@@ -35,6 +35,10 @@ const invitationIdSchema = z.object({
     id: z.coerce.number().int().positive(),
 });
 
+const registrationIdSchema = z.object({
+    id: z.coerce.number().int().positive(),
+});
+
 const registrationStatusParamsSchema = z.object({
     id: z.coerce.number().int().positive(),
 });
@@ -52,6 +56,7 @@ module.exports = {
     listPartnerInvitationsSchema,
     tournamentCategoryIdSchema,
     invitationIdSchema,
+    registrationIdSchema,
     registrationStatusParamsSchema,
     updateRegistrationStatusSchema,
 };

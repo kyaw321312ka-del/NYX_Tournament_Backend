@@ -38,6 +38,10 @@ class RegistrationRepository {
     async cancelPartnerInvitation() {
         throw new Error('RegistrationRepository.cancelPartnerInvitation must be implemented.');
     }
+
+    async cancelRejectedDoublesRegistration() {
+        throw new Error('RegistrationRepository.cancelRejectedDoublesRegistration must be implemented.');
+    }
 }
 
 module.exports = RegistrationRepository;

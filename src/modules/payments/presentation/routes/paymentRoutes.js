@@ -2,15 +2,18 @@ const express = require('express');
 const validate = require('../../../../shared/middleware/validateRequest');
 const parsePaymentProof = require('../middleware/parsePaymentProof');
 const createIdempotencyMiddleware = require('../../../../shared/idempotency/createIdempotencyMiddleware');
+const createPlayerRateLimiter = require('../../../../shared/middleware/createPlayerRateLimiter');
 
 function createPaymentRouter({ controller, schemas, authenticate, requireAdmin, requirePlayer }) {
     const router = express.Router();
     const requireIdempotencyKey = createIdempotencyMiddleware();
+    const limitPaymentSubmissions = createPlayerRateLimiter();
 
     router.post(
         '/registrations/:registrationId/payments',
         authenticate,
         requirePlayer,
+        limitPaymentSubmissions,
         validate(schemas.registrationIdSchema, 'params'),
         parsePaymentProof,
         validate(schemas.submitPaymentSchema),

@@ -11,6 +11,7 @@ function createRegistrationController({
     acceptPartnerInvitation,
     declinePartnerInvitation,
     cancelPartnerInvitation,
+    cancelRegistrationForPartnerChange,
 }) {
     return {
         async create(req, res, next) {
@@ -36,6 +37,21 @@ function createRegistrationController({
                     success: true,
                     data: result.items.map((item) => item.toJSON()),
                     pagination: result.pagination,
+                });
+            } catch (error) {
+                return next(error);
+            }
+        },
+
+        async cancelRegistrationForPartnerChange(req, res, next) {
+            try {
+                const registration = await cancelRegistrationForPartnerChange.execute(
+                    req.auth.userId,
+                    req.validatedParams.id,
+                );
+                return res.status(200).json({
+                    success: true,
+                    data: registration.toJSON(),
                 });
             } catch (error) {
                 return next(error);

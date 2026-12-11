@@ -611,6 +611,99 @@ class PrismaRegistrationRepository extends RegistrationRepository {
         return this.updatePartnerInvitationStatus(userId, invitationId, 'cancelled');
     }
 
+    async cancelRejectedDoublesRegistration(userId, registrationId) {
+        const ownerId = Number(userId);
+        const id = Number(registrationId);
+        return this.prisma.$transaction(async (transaction) => {
+            const rows = await transaction.$queryRaw`
+                SELECT id FROM tournament_registrations WHERE id = ${id} FOR UPDATE
+            `;
+            if (!rows.length) {
+                throw new RegistrationError(404, 'Registration not found.');
+            }
+
+            const registration = await transaction.tournamentRegistration.findUnique({
+                where: { id },
+                include: {
+                    status: { select: { name: true } },
+                    category: {
+                        include: {
+                            eventCategory: {
+                                select: { name: true, pairingType: true },
+                            },
+                            tournament: { select: { title: true } },
+                        },
+                    },
+                    members: { select: { userId: true } },
+                    payments: {
+                        orderBy: { createdAt: 'desc' },
+                        select: { status: true },
+                    },
+                },
+            });
+            if (!registration || registration.registeredBy !== ownerId) {
+                throw new RegistrationError(404, 'Registration not found.');
+            }
+            if (
+                ![PairingType.DOUBLES, PairingType.MIXED_DOUBLES]
+                    .includes(registration.category.eventCategory.pairingType)
+            ) {
+                throw new RegistrationError(400, 'Only doubles registrations can change partners.');
+            }
+            if (registration.status.name !== 'pending') {
+                throw new RegistrationError(409, 'Only pending doubles registrations can change partners.');
+            }
+            if (
+                registration.payments[0]?.status !== 'rejected' ||
+                registration.payments.some(({ status }) => ['submitted', 'paid'].includes(status))
+            ) {
+                throw new RegistrationError(
+                    409,
+                    'Partner changes are only allowed after a payment has been rejected.',
+                );
+            }
+
+            const cancelledStatus = await transaction.tournamentRegistrationStatus.upsert({
+                where: { name: 'cancelled' },
+                update: {},
+                create: { name: 'cancelled' },
+            });
+            const updated = await transaction.tournamentRegistration.update({
+                where: { id },
+                data: { statusId: cancelledStatus.id },
+                include: {
+                    category: {
+                        include: {
+                            eventCategory: true,
+                            tournament: { select: { id: true, title: true } },
+                        },
+                    },
+                    creator: { select: { id: true, name: true } },
+                    status: true,
+                    payments: { orderBy: { createdAt: 'desc' } },
+                    members: {
+                        include: {
+                            user: { select: { id: true, name: true, email: true } },
+                        },
+                    },
+                },
+            });
+
+            for (const { userId: memberId } of registration.members) {
+                await this.notificationService.create(transaction, {
+                    userId: memberId,
+                    title: 'Doubles registration cancelled',
+                    message: `Your registration for ${registration.category.tournament.title} - ${registration.category.eventCategory.name} was cancelled so a new partner can be invited. The rejected payment remains in your history.`,
+                    type: 'REGISTRATION',
+                    relatedEntityType: 'TOURNAMENT_REGISTRATION',
+                    relatedEntityId: id,
+                });
+            }
+
+            return Registration.fromRecord(updated);
+        }, { isolationLevel: 'Serializable' });
+    }
+
     async updatePartnerInvitationStatus(userId, invitationId, status) {
         const playerId = Number(userId);
         const id = Number(invitationId);

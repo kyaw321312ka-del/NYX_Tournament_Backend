@@ -10,6 +10,7 @@ const ListCategoryPartnerInvitations = require('../modules/registrations/applica
 const AcceptPartnerInvitation = require('../modules/registrations/application/use-cases/AcceptPartnerInvitation');
 const DeclinePartnerInvitation = require('../modules/registrations/application/use-cases/DeclinePartnerInvitation');
 const CancelPartnerInvitation = require('../modules/registrations/application/use-cases/CancelPartnerInvitation');
+const CancelRegistrationForPartnerChange = require('../modules/registrations/application/use-cases/CancelRegistrationForPartnerChange');
 const UpdateRegistrationStatus = require('../modules/registrations/application/use-cases/UpdateRegistrationStatus');
 const createRegistrationController = require('../modules/registrations/presentation/controllers/RegistrationController');
 const createRegistrationRouter = require('../modules/registrations/presentation/routes/registrationRoutes');
@@ -33,6 +34,7 @@ function createRegistrationModule({ prisma, authenticate, notificationService })
         acceptPartnerInvitation: new AcceptPartnerInvitation({ registrationRepository }),
         declinePartnerInvitation: new DeclinePartnerInvitation({ registrationRepository }),
         cancelPartnerInvitation: new CancelPartnerInvitation({ registrationRepository }),
+        cancelRegistrationForPartnerChange: new CancelRegistrationForPartnerChange({ registrationRepository }),
         updateRegistrationStatus: new UpdateRegistrationStatus({ registrationRepository }),
     });
 
