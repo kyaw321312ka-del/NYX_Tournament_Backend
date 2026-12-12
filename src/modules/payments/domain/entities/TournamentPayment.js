@@ -40,6 +40,7 @@ class TournamentPayment {
                         ?? this.registration.category.categoryCode,
                     categoryName: this.registration.category.eventCategory?.name
                         ?? this.registration.category.categoryName,
+                    ageGroup: this.registration.category.ageGroup ?? null,
                     entryFee: this.registration.category.entryFee.toString(),
                     tournament: this.registration.category.tournament,
                 } : null,

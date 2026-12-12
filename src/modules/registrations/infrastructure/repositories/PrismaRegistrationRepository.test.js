@@ -489,6 +489,7 @@ test('lists all admin registrations with a status filter, pagination, and tourna
                     category: {
                         id: 3,
                         eventCategory: { categoryCode: 'MS', name: "Men's Singles" },
+                        ageGroup: { id: 2, name: 'Under 13', age: 13 },
                         entryFee: '50000.00',
                         tournament: { id: 2, title: 'NYX Open' },
                     },
@@ -521,7 +522,13 @@ test('lists all admin registrations with a status filter, pagination, and tourna
     assert.deepEqual(calls.count.where, calls.findMany.where);
     assert.equal(calls.findMany.skip, 5);
     assert.equal(calls.findMany.take, 5);
+    assert.equal(calls.findMany.include.category.include.ageGroup, true);
     assert.equal(result.pagination.total, 11);
     assert.equal(result.pagination.pageCount, 3);
     assert.equal(result.items[0].toJSON().category.tournament.title, 'NYX Open');
+    assert.deepEqual(result.items[0].toJSON().category.ageGroup, {
+        id: 2,
+        name: 'Under 13',
+        age: 13,
+    });
 });

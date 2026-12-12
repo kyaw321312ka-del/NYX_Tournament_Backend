@@ -32,6 +32,7 @@ function paymentRecord(overrides = {}) {
                     name: "Men's Singles",
                     pairingType: 'singles',
                 },
+                ageGroup: { id: 2, name: 'Under 13', age: 13 },
                 entryFee: '50000.00',
                 tournament: { id: 2, title: 'NYX Open' },
             },
@@ -99,6 +100,7 @@ test('snapshots category entry fee and creates a submitted payment', async () =>
     assert.equal(payment.toJSON().proofImageUrl, '/api/admin/payments/11/proof');
     assert.equal(payment.toJSON().paymentMethodName, 'K Pay');
     assert.equal(payment.toJSON().accountName, 'NYX Tournament');
+    assert.equal(payment.toJSON().registration.category.ageGroup.name, 'Under 13');
     assert.equal(calls.registrationLock, true);
     assert.equal(calls.methodLock, true);
     assert.equal(calls.create[0].data.amount, '50000.00');

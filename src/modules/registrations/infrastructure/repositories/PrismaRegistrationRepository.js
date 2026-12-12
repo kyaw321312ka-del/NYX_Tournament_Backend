@@ -887,6 +887,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                     category: {
                         include: {
                             eventCategory: true,
+                            ageGroup: true,
                             tournament: { select: { id: true, title: true } },
                         },
                     },

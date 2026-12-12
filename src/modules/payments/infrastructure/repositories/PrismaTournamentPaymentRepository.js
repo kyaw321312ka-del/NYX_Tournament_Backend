@@ -11,6 +11,7 @@ const paymentInclude = {
             category: {
                 include: {
                     eventCategory: true,
+                    ageGroup: true,
                     tournament: { select: { id: true, title: true } },
                 },
             },
