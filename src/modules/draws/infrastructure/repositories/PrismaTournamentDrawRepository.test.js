@@ -1008,19 +1008,32 @@ test('lists a public leaderboard from the finalized published draw', async () =>
             },
         },
         tournamentRankingPointAward: {
-            findMany: async ({ where, orderBy }) => {
+            findMany: async ({ where, orderBy, include }) => {
                 assert.deepEqual(where, { tournamentCategoryId: 3, drawId: 10 });
                 assert.deepEqual(orderBy, [
                     { points: 'desc' },
                     { position: 'asc' },
                     { userId: 'asc' },
                 ]);
+                assert.deepEqual(include, {
+                    user: {
+                        select: {
+                            id: true,
+                            name: true,
+                            profile: { select: { profileImageUrl: true } },
+                        },
+                    },
+                });
                 return [{
                     registrationId: 31,
                     position: 1,
                     label: 'Champion',
                     points: 300,
-                    user: { id: 8, name: 'Player One' },
+                    user: {
+                        id: 8,
+                        name: 'Player One',
+                        profile: { profileImageUrl: '/uploads/player-profiles/player-one.png' },
+                    },
                 }];
             },
         },
@@ -1035,7 +1048,11 @@ test('lists a public leaderboard from the finalized published draw', async () =>
         finalizedAt: new Date('2026-11-20T00:00:00Z'),
         available: true,
         entries: [{
-            player: { id: 8, name: 'Player One' },
+            player: {
+                id: 8,
+                name: 'Player One',
+                profileImageUrl: '/uploads/player-profiles/player-one.png',
+            },
             registrationId: 31,
             position: 1,
             label: 'Champion',
@@ -1062,11 +1079,19 @@ test('lists a public leaderboard from the finalized published draw', async () =>
             user: {
                 findMany: async ({ where, select }) => {
                     assert.deepEqual(where, { id: { in: [8, 3, 5] } });
-                    assert.deepEqual(select, { id: true, name: true });
+                    assert.deepEqual(select, {
+                        id: true,
+                        name: true,
+                        profile: { select: { profileImageUrl: true } },
+                    });
                     return [
-                        { id: 8, name: 'Player Eight' },
-                        { id: 3, name: 'Player Three' },
-                        { id: 5, name: 'Player Five' },
+                        {
+                            id: 8,
+                            name: 'Player Eight',
+                            profile: { profileImageUrl: '/uploads/player-profiles/player-eight.png' },
+                        },
+                        { id: 3, name: 'Player Three', profile: null },
+                        { id: 5, name: 'Player Five', profile: null },
                     ];
                 },
             },
@@ -1079,19 +1104,23 @@ test('lists a public leaderboard from the finalized published draw', async () =>
             entries: [
                 {
                     position: 1,
-                    player: { id: 5, name: 'Player Five' },
+                    player: { id: 5, name: 'Player Five', profileImageUrl: null },
                     points: 400,
                     awardCount: 3,
                 },
                 {
                     position: 1,
-                    player: { id: 8, name: 'Player Eight' },
+                    player: {
+                        id: 8,
+                        name: 'Player Eight',
+                        profileImageUrl: '/uploads/player-profiles/player-eight.png',
+                    },
                     points: 400,
                     awardCount: 2,
                 },
                 {
                     position: 3,
-                    player: { id: 3, name: 'Player Three' },
+                    player: { id: 3, name: 'Player Three', profileImageUrl: null },
                     points: 250,
                     awardCount: 1,
                 },

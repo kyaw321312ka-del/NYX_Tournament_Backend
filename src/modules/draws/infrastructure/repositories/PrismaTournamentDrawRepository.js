@@ -539,7 +539,13 @@ class PrismaTournamentDrawRepository {
             },
             orderBy: [{ points: 'desc' }, { position: 'asc' }, { userId: 'asc' }],
             include: {
-                user: { select: { id: true, name: true } },
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        profile: { select: { profileImageUrl: true } },
+                    },
+                },
             },
         });
 
@@ -550,7 +556,11 @@ class PrismaTournamentDrawRepository {
             finalizedAt: draw.finalizedAt,
             available: true,
             entries: awards.map((award) => ({
-                player: { id: award.user.id, name: award.user.name },
+                player: {
+                    id: award.user.id,
+                    name: award.user.name,
+                    profileImageUrl: award.user.profile?.profileImageUrl ?? null,
+                },
                 registrationId: award.registrationId,
                 position: award.position,
                 label: award.label,
@@ -571,7 +581,11 @@ class PrismaTournamentDrawRepository {
 
         const users = await this.prisma.user.findMany({
             where: { id: { in: totals.map(({ userId }) => userId) } },
-            select: { id: true, name: true },
+            select: {
+                id: true,
+                name: true,
+                profile: { select: { profileImageUrl: true } },
+            },
         });
         const usersById = new Map(users.map((user) => [user.id, user]));
         const sortedTotals = totals
@@ -595,7 +609,11 @@ class PrismaTournamentDrawRepository {
             }
             return {
                 position: previousPosition,
-                player: entry.user,
+                player: {
+                    id: entry.user.id,
+                    name: entry.user.name,
+                    profileImageUrl: entry.user.profile?.profileImageUrl ?? null,
+                },
                 points: entry.points,
                 awardCount: entry.awardCount,
             };
