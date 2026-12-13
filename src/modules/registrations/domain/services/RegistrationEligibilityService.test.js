@@ -13,6 +13,7 @@ const player = (gender, verified = true, birthday = null) => ({
     gender,
     emailVerifiedAt: verified ? new Date() : null,
     birthday: birthday ? new Date(`${birthday}T00:00:00.000Z`) : null,
+    identityDocuments: { verificationStatus: 'approved' },
 });
 
 test('applies gender and pairing rules to all supported category codes', () => {
@@ -88,6 +89,28 @@ test('rejects invalid pairings, gender combinations, unverified players, and uns
         () => service.validatePlayers(category('MS', 'singles'), []),
         { statusCode: 400 },
     );
+});
+
+test('requires approved identity documents for all tournament participants', () => {
+    for (const verificationStatus of ['pending', 'rejected', 'verified', null]) {
+        assert.throws(
+            () => service.validatePlayers(category('MS', 'singles'), [{
+                ...player('male'),
+                identityDocuments: verificationStatus
+                    ? { verificationStatus }
+                    : null,
+            }]),
+            {
+                statusCode: 403,
+                message: /Identity verification must be approved/,
+            },
+        );
+    }
+
+    assert.doesNotThrow(() => service.validatePlayers(
+        category('MS', 'singles'),
+        [player('male')],
+    ));
 });
 test('rejects categories that are closed or unpublished', () => {
     assert.throws(

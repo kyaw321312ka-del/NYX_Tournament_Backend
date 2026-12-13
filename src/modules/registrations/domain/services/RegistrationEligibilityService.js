@@ -71,6 +71,21 @@ class RegistrationEligibilityService {
         }
     }
 
+    validateIdentityVerification(players) {
+        for (const player of players) {
+            const verificationStatus = player?.identityDocuments?.verificationStatus;
+            if (
+                typeof verificationStatus !== 'string'
+                || verificationStatus.trim().toLowerCase() !== 'approved'
+            ) {
+                throw new RegistrationError(
+                    403,
+                    'Identity verification must be approved before tournament enrollment.',
+                );
+            }
+        }
+    }
+
     validatePlayers(category, players, asOfDate = new Date()) {
         const rule = this.validateCategory(category);
         const requiredPlayerCount = rule.genders?.length ?? 2;
@@ -80,6 +95,7 @@ class RegistrationEligibilityService {
                 `${this.getCategoryCode(category)} registrations require exactly ${requiredPlayerCount} player(s).`,
             );
         }
+        this.validateIdentityVerification(players);
         this.validatePlayerAges(category, players, asOfDate);
 
         const genders = [];

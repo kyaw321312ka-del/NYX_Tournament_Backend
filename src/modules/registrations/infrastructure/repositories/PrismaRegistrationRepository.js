@@ -29,6 +29,7 @@ const partnerInvitationInclude = {
             email: true,
             emailVerifiedAt: true,
             profile: { select: { gender: true, birthday: true } },
+            identityDocuments: { select: { verificationStatus: true } },
         },
     },
     invitedUser: {
@@ -38,6 +39,7 @@ const partnerInvitationInclude = {
             email: true,
             emailVerifiedAt: true,
             profile: { select: { gender: true, birthday: true } },
+            identityDocuments: { select: { verificationStatus: true } },
         },
     },
 };
@@ -112,6 +114,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                     id: true,
                     emailVerifiedAt: true,
                     profile: { select: { gender: true, birthday: true } },
+                    identityDocuments: { select: { verificationStatus: true } },
                 },
             });
             eligibilityService.validatePlayers(category, [player]);
@@ -224,6 +227,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                         id: true,
                         emailVerifiedAt: true,
                         profile: { select: { gender: true, birthday: true } },
+                        identityDocuments: { select: { verificationStatus: true } },
                     },
                 }),
                 transaction.user.findUnique({
@@ -233,6 +237,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                         email: true,
                         emailVerifiedAt: true,
                         profile: { select: { gender: true, birthday: true } },
+                        identityDocuments: { select: { verificationStatus: true } },
                     },
                 }),
             ]);
@@ -254,6 +259,7 @@ class PrismaRegistrationRepository extends RegistrationRepository {
             if (inviterId === invitedUser.id) {
                 throw new RegistrationError(400, 'You cannot invite yourself as a partner.');
             }
+            eligibilityService.validateIdentityVerification([inviter, invitedUser]);
             eligibilityService.validatePlayerAges(category, [inviter, invitedUser]);
 
             const playerIds = [inviterId, invitedUser.id];

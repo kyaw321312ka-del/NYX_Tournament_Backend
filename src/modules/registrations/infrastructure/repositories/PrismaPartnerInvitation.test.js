@@ -17,6 +17,7 @@ const inviter = {
     email: 'playera@example.com',
     gender: 'male',
     emailVerifiedAt: new Date('2026-01-01T00:00:00Z'),
+    identityDocuments: { verificationStatus: 'approved' },
 };
 const invitedUser = {
     id: 15,
@@ -24,6 +25,7 @@ const invitedUser = {
     email: 'playerb@example.com',
     gender: 'male',
     emailVerifiedAt: new Date('2026-01-01T00:00:00Z'),
+    identityDocuments: { verificationStatus: 'approved' },
 };
 
 function createRepository({
@@ -299,6 +301,24 @@ test('creates a verified doubles partner invitation with a 48-hour expiry', asyn
 test('rejects unverified invitees, self-invites, and already-registered players', async (t) => {
     const cases = [
         {
+            name: 'pending inviter identity',
+            selectedInviter: {
+                ...inviter,
+                identityDocuments: { verificationStatus: 'pending' },
+            },
+            message: /Identity verification must be approved/,
+            statusCode: 403,
+        },
+        {
+            name: 'rejected invitee identity',
+            selectedInvitedUser: {
+                ...invitedUser,
+                identityDocuments: { verificationStatus: 'rejected' },
+            },
+            message: /Identity verification must be approved/,
+            statusCode: 403,
+        },
+        {
             name: 'unverified invitee',
             selectedInvitedUser: { ...invitedUser, emailVerifiedAt: null },
             message: /verify their email/,
@@ -377,6 +397,45 @@ test('accepting an invitation creates the pending registration and both members 
     assert.equal(calls.transactionOptions[0].isolationLevel, 'Serializable');
     assert.match(calls.locks[0].query, /tournament_partner_invitations/);
     assert.match(calls.locks[1].query, /tournament_categories/);
+});
+
+test('rejects accepting an invitation when either player identity is not approved', async (t) => {
+    const baseInvitation = {
+        id: 31,
+        tournamentCategoryId: category.id,
+        invitedBy: inviter.id,
+        invitedUserId: invitedUser.id,
+        status: 'pending',
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        category,
+        inviter,
+        invitedUser,
+    };
+
+    for (const [player, status] of [
+        ['inviter', 'pending'],
+        ['invited player', 'rejected'],
+    ]) {
+        await t.test(player + ' identity status: ' + status, async () => {
+            const invitation = {
+                ...baseInvitation,
+                [player === 'inviter' ? 'inviter' : 'invitedUser']: {
+                    ...(player === 'inviter' ? inviter : invitedUser),
+                    identityDocuments: { verificationStatus: status },
+                },
+            };
+            const { repository, calls } = createRepository({
+                selectedInvitation: invitation,
+            });
+
+            await assert.rejects(
+                repository.acceptPartnerInvitation(invitedUser.id, invitation.id),
+                (error) => error.statusCode === 403
+                    && /Identity verification must be approved/.test(error.message),
+            );
+            assert.equal(calls.registrationCreates.length, 0);
+        });
+    }
 });
 
 test('maps category participation uniqueness conflicts when accepting an invitation', async () => {

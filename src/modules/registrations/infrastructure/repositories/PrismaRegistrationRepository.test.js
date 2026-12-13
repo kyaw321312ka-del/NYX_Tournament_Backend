@@ -13,11 +13,17 @@ function createRepository({
     },
     duplicate = null,
     transactionError = null,
-    player = { id: 7, gender: 'male', emailVerifiedAt: new Date() },
+    player = {
+        id: 7,
+        gender: 'male',
+        emailVerifiedAt: new Date(),
+        identityDocuments: { verificationStatus: 'approved' },
+    },
 } = {}) {
     const calls = {
         category: [],
         locks: [],
+        players: [],
         duplicates: [],
         status: [],
         create: [],
@@ -36,7 +42,10 @@ function createRepository({
             return [{ id: values[0] }];
         },
         user: {
-            findUnique: async () => player,
+            findUnique: async (args) => {
+                calls.players.push(args);
+                return player;
+            },
         },
         tournamentRegistration: {
             findFirst: async (args) => {
@@ -114,12 +123,40 @@ test('creates a pending singles registration with the authenticated user as regi
         is: { name: { in: ['pending', 'confirmed'] } },
     });
     assert.equal(calls.category[0].include.ageGroup, true);
+    assert.deepEqual(calls.players[0].select.identityDocuments, {
+        select: { verificationStatus: true },
+    });
     assert.deepEqual(calls.category[0].include.tournament.select, {
         id: true,
         title: true,
         createdBy: true,
         publicationStatus: true,
     });
+});
+
+test('rejects singles enrollment unless identity verification is approved', async (t) => {
+    for (const verificationStatus of ['pending', 'rejected', null]) {
+        await t.test(verificationStatus || 'missing identity documents', async () => {
+            const { repository, calls } = createRepository({
+                player: {
+                    id: 7,
+                    gender: 'male',
+                    emailVerifiedAt: new Date(),
+                    identityDocuments: verificationStatus
+                        ? { verificationStatus }
+                        : null,
+                },
+            });
+
+            await assert.rejects(
+                repository.create({ userId: 7, tournamentCategoryId: 3 }),
+                (error) => error.statusCode === 403
+                    && /Identity verification must be approved/.test(error.message),
+            );
+            assert.equal(calls.create.length, 0);
+            assert.equal(calls.status.length, 0);
+        });
+    }
 });
 
 test('requires a birthday before registering in an age-restricted category', async () => {
@@ -134,7 +171,13 @@ test('requires a birthday before registering in an age-restricted category', asy
             pairingType: 'singles',
             tournament: { publicationStatus: 'published' },
         },
-        player: { id: 7, gender: 'male', emailVerifiedAt: new Date(), birthday: null },
+        player: {
+            id: 7,
+            gender: 'male',
+            emailVerifiedAt: new Date(),
+            birthday: null,
+            identityDocuments: { verificationStatus: 'approved' },
+        },
     });
 
     await assert.rejects(
