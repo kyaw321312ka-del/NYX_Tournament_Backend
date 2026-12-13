@@ -493,13 +493,23 @@ test('lists all admin registrations with a status filter, pagination, and tourna
                         entryFee: '50000.00',
                         tournament: { id: 2, title: 'NYX Open' },
                     },
-                    creator: { id: 7, name: 'Player', email: 'player@example.com' },
+                    creator: {
+                        id: 7,
+                        name: 'Player',
+                        email: 'player@example.com',
+                        profile: { clubName: 'Yangon Club' },
+                    },
                     status: { id: 4, name: 'confirmed' },
                     members: [{
                         id: 21,
                         registrationId: 21,
                         userId: 7,
-                        user: { id: 7, name: 'Player', email: 'player@example.com' },
+                        user: {
+                            id: 7,
+                            name: 'Player',
+                            email: 'player@example.com',
+                            profile: { clubName: 'Yangon Club' },
+                        },
                     }],
                     payments: [],
                 }];
@@ -523,6 +533,10 @@ test('lists all admin registrations with a status filter, pagination, and tourna
     assert.equal(calls.findMany.skip, 5);
     assert.equal(calls.findMany.take, 5);
     assert.equal(calls.findMany.include.category.include.ageGroup, true);
+    assert.deepEqual(
+        calls.findMany.include.members.include.user.select.profile,
+        { select: { clubName: true } },
+    );
     assert.equal(result.pagination.total, 11);
     assert.equal(result.pagination.pageCount, 3);
     assert.equal(result.items[0].toJSON().category.tournament.title, 'NYX Open');
@@ -531,4 +545,5 @@ test('lists all admin registrations with a status filter, pagination, and tourna
         name: 'Under 13',
         age: 13,
     });
+    assert.equal(result.items[0].toJSON().members[0].user.clubName, 'Yangon Club');
 });

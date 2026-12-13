@@ -38,6 +38,7 @@ class Registration {
             creator: this.creator ? {
                 id: this.creator.id,
                 name: this.creator.name,
+                clubName: this.creator.profile?.clubName ?? this.creator.clubName ?? null,
             } : null,
             members: this.members?.map((member) => ({
                 id: member.id,
@@ -47,6 +48,7 @@ class Registration {
                     id: member.user.id,
                     name: member.user.name,
                     email: member.user.email,
+                    clubName: member.user.profile?.clubName ?? member.user.clubName ?? null,
                 } : null,
             })) ?? [],
             payments: this.payments?.map((payment) => ({

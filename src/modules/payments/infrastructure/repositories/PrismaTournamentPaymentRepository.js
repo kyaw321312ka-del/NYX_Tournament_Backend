@@ -15,10 +15,24 @@ const paymentInclude = {
                     tournament: { select: { id: true, title: true } },
                 },
             },
-            creator: { select: { id: true, name: true, email: true } },
+            creator: {
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    profile: { select: { clubName: true } },
+                },
+            },
             members: {
                 include: {
-                    user: { select: { id: true, name: true, email: true } },
+                    user: {
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true,
+                            profile: { select: { clubName: true } },
+                        },
+                    },
                 },
             },
         },

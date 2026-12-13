@@ -44,11 +44,19 @@ class TournamentPayment {
                     entryFee: this.registration.category.entryFee.toString(),
                     tournament: this.registration.category.tournament,
                 } : null,
-                creator: this.registration.creator ?? null,
+                creator: this.registration.creator ? {
+                    ...this.registration.creator,
+                    clubName: this.registration.creator.profile?.clubName
+                        ?? this.registration.creator.clubName
+                        ?? null,
+                } : null,
                 members: this.registration.members?.map((member) => ({
                     userId: member.userId,
                     name: member.user.name,
                     email: member.user.email,
+                    clubName: member.user.profile?.clubName
+                        ?? member.user.clubName
+                        ?? null,
                 })) ?? [],
             } : null,
         };

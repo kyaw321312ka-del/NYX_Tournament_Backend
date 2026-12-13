@@ -448,11 +448,31 @@ test('prevents a second payment from being approved for the same registration', 
 
 test('lists all admin payment statuses with filtering and pagination', async () => {
     const calls = {};
+    const listedPayment = paymentRecord({
+        registration: {
+            ...paymentRecord().registration,
+            creator: {
+                id: 5,
+                name: 'Player',
+                email: 'player@example.com',
+                profile: { clubName: 'Yangon Club' },
+            },
+            members: [{
+                userId: 5,
+                user: {
+                    id: 5,
+                    name: 'Player',
+                    email: 'player@example.com',
+                    profile: { clubName: 'Yangon Club' },
+                },
+            }],
+        },
+    });
     const prisma = {
         tournamentPayment: {
             findMany: async (args) => {
                 calls.findMany = args;
-                return [paymentRecord()];
+                return [listedPayment];
             },
             count: async (args) => {
                 calls.count = args;
@@ -473,6 +493,14 @@ test('lists all admin payment statuses with filtering and pagination', async () 
     assert.deepEqual(calls.findMany.orderBy, { createdAt: 'desc' });
     assert.equal(calls.findMany.skip, 10);
     assert.equal(calls.findMany.take, 10);
+    assert.deepEqual(
+        calls.findMany.include.registration.include.members.include.user.select.profile,
+        { select: { clubName: true } },
+    );
     assert.equal(result.pagination.total, 24);
     assert.equal(result.items[0].toJSON().status, 'submitted');
+    assert.equal(
+        result.items[0].toJSON().registration.members[0].clubName,
+        'Yangon Club',
+    );
 });
