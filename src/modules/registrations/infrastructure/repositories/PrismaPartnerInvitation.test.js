@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const PrismaRegistrationRepository = require('./PrismaRegistrationRepository');
+const PartnerInvitation = require('../../domain/entities/PartnerInvitation');
 
 const category = {
     id: 5,
@@ -189,6 +190,21 @@ test('player invitation history includes all statuses by default and scopes to t
     const result = await repository.listPartnerInvitations(inviter.id, 'sent', {
         page: 2,
         pageSize: 1,
+    });
+
+    test('partner invitation serialization includes the category age group', () => {
+        const invitation = PartnerInvitation.fromRecord({
+            category: {
+                ...category,
+                ageGroup: { id: 2, name: 'Under 13', age: 13 },
+            },
+        });
+
+        assert.deepEqual(invitation.toJSON().category.ageGroup, {
+            id: 2,
+            name: 'Under 13',
+            age: 13,
+        });
     });
 
     assert.deepEqual(result.items.map((item) => item.status), ['accepted', 'declined']);

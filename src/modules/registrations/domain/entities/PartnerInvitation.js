@@ -25,6 +25,7 @@ class PartnerInvitation {
                 categoryCode: this.category.eventCategory?.categoryCode ?? this.category.categoryCode,
                 categoryName: this.category.eventCategory?.name ?? this.category.categoryName,
                 pairingType: this.category.eventCategory?.pairingType ?? this.category.pairingType,
+                ageGroup: this.category.ageGroup ?? null,
                 tournament: this.category.tournament ? {
                     id: this.category.tournament.id,
                     title: this.category.tournament.title,
