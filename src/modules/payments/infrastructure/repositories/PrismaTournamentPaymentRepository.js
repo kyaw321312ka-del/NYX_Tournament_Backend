@@ -196,6 +196,7 @@ class PrismaTournamentPaymentRepository {
                     name: true,
                     emailVerifiedAt: true,
                     profile: { select: { gender: true, birthday: true } },
+                    identityDocuments: { select: { verificationStatus: true } },
                 },
             });
             eligibilityService.validatePlayers(category, [player]);

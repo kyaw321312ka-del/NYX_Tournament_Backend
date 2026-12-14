@@ -109,7 +109,13 @@ test('snapshots category entry fee and creates a submitted payment', async () =>
 });
 
 test('creates a new singles registration, its notification, and payment in one serializable transaction', async () => {
-    const calls = { registration: null, payment: null, notification: null, isolationLevel: null };
+    const calls = {
+        registration: null,
+        payment: null,
+        notification: null,
+        isolationLevel: null,
+        playerQuery: null,
+    };
     const registration = {
         id: 20,
         registeredBy: 5,
@@ -149,12 +155,16 @@ test('creates a new singles registration, its notification, and payment in one s
             }),
         },
         user: {
-            findUnique: async () => ({
-                id: 5,
-                name: 'Player',
-                emailVerifiedAt: new Date(),
-                profile: { gender: 'male', birthday: null },
-            }),
+            findUnique: async (args) => {
+                calls.playerQuery = args;
+                return {
+                    id: 5,
+                    name: 'Player',
+                    emailVerifiedAt: new Date(),
+                    profile: { gender: 'male', birthday: null },
+                    identityDocuments: { verificationStatus: 'approved' },
+                };
+            },
         },
         tournamentRegistration: {
             findFirst: async () => null,
@@ -219,6 +229,9 @@ test('creates a new singles registration, its notification, and payment in one s
     assert.equal(calls.payment.data.registrationId, 20);
     assert.equal(calls.notification.relatedEntityId, 20);
     assert.equal(calls.isolationLevel, 'Serializable');
+    assert.deepEqual(calls.playerQuery.select.identityDocuments, {
+        select: { verificationStatus: true },
+    });
 });
 
 test('allows players to read only payment proofs from their own registrations', async (t) => {
