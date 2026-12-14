@@ -886,7 +886,14 @@ class PrismaRegistrationRepository extends RegistrationRepository {
         const pageNumber = Number(page);
         const limit = Number(pageSize);
         const where = status === 'all' ? {} : { status: { is: { name: status } } };
-        const [items, total] = await Promise.all([
+        const registrationStatuses = [
+            'pending',
+            'confirmed',
+            'rejected',
+            'cancelled',
+            'waitlisted',
+        ];
+        const [items, allCount, ...statusTotals] = await Promise.all([
             this.prisma.tournamentRegistration.findMany({
                 where,
                 include: {
@@ -924,11 +931,25 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                 skip: (pageNumber - 1) * limit,
                 take: limit,
             }),
-            this.prisma.tournamentRegistration.count({ where }),
+            this.prisma.tournamentRegistration.count({ where: {} }),
+            ...registrationStatuses.map((registrationStatus) => (
+                this.prisma.tournamentRegistration.count({
+                    where: { status: { is: { name: registrationStatus } } },
+                })
+            )),
         ]);
+        const statusCounts = Object.fromEntries(
+            registrationStatuses.map((registrationStatus, index) => [
+                registrationStatus,
+                statusTotals[index],
+            ]),
+        );
+        statusCounts.all = allCount;
+        const total = status === 'all' ? allCount : statusCounts[status];
 
         return {
             items: items.map((item) => Registration.fromRecord(item)),
+            statusCounts,
             pagination: {
                 page: pageNumber,
                 pageSize: limit,

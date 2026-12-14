@@ -264,9 +264,18 @@ class PrismaTournamentPaymentRepository {
         return payment instanceof TournamentPayment ? payment : TournamentPayment.fromRecord(payment);
     }
 
-    async list({ status, page, pageSize }) {
+    async list({ status, page, pageSize, includeStatusCounts = false }) {
         const where = status === 'all' ? {} : { status };
-        const [items, total] = await Promise.all([
+        const paymentStatuses = ['submitted', 'paid', 'rejected'];
+        const statusCountQueries = includeStatusCounts
+            ? [
+                this.prisma.tournamentPayment.count({ where: {} }),
+                ...paymentStatuses.map((paymentStatus) => (
+                    this.prisma.tournamentPayment.count({ where: { status: paymentStatus } })
+                )),
+            ]
+            : [];
+        const [items, total, ...statusTotals] = await Promise.all([
             this.prisma.tournamentPayment.findMany({
                 where,
                 include: paymentInclude,
@@ -275,9 +284,21 @@ class PrismaTournamentPaymentRepository {
                 take: pageSize,
             }),
             this.prisma.tournamentPayment.count({ where }),
+            ...statusCountQueries,
         ]);
+        let statusCounts;
+        if (includeStatusCounts) {
+            statusCounts = Object.fromEntries(
+                paymentStatuses.map((paymentStatus, index) => [
+                    paymentStatus,
+                    statusTotals[index + 1],
+                ]),
+            );
+            statusCounts.all = statusTotals[0];
+        }
         return {
             items: items.map((item) => TournamentPayment.fromRecord(item)),
+            ...(statusCounts ? { statusCounts } : {}),
             pagination: {
                 page,
                 pageSize,
@@ -319,7 +340,7 @@ class PrismaTournamentPaymentRepository {
     }
 
     async listAdmin({ status, page, pageSize }) {
-        return this.list({ status, page, pageSize });
+        return this.list({ status, page, pageSize, includeStatusCounts: true });
     }
 
     async review({ adminId, paymentId, decision, rejectionReason, idempotency }) {

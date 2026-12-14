@@ -517,7 +517,7 @@ test('rejects partner replacement for other owners, non-doubles, and payments no
 });
 
 test('lists all admin registrations with a status filter, pagination, and tournament details', async () => {
-    const calls = {};
+    const calls = { counts: [] };
     const prisma = {
         tournamentRegistration: {
             findMany: async (args) => {
@@ -558,8 +558,17 @@ test('lists all admin registrations with a status filter, pagination, and tourna
                 }];
             },
             count: async (args) => {
-                calls.count = args;
-                return 11;
+                calls.counts.push(args);
+                const status = args.where.status?.is?.name;
+                return status === undefined
+                    ? 100
+                    : {
+                        pending: 12,
+                        confirmed: 8,
+                        rejected: 52,
+                        cancelled: 28,
+                        waitlisted: 0,
+                    }[status];
             },
         },
     };
@@ -572,7 +581,7 @@ test('lists all admin registrations with a status filter, pagination, and tourna
     });
 
     assert.deepEqual(calls.findMany.where, { status: { is: { name: 'confirmed' } } });
-    assert.deepEqual(calls.count.where, calls.findMany.where);
+    assert.equal(calls.counts.length, 6);
     assert.equal(calls.findMany.skip, 5);
     assert.equal(calls.findMany.take, 5);
     assert.equal(calls.findMany.include.category.include.ageGroup, true);
@@ -580,8 +589,16 @@ test('lists all admin registrations with a status filter, pagination, and tourna
         calls.findMany.include.members.include.user.select.profile,
         { select: { clubName: true } },
     );
-    assert.equal(result.pagination.total, 11);
-    assert.equal(result.pagination.pageCount, 3);
+    assert.deepEqual(result.statusCounts, {
+        pending: 12,
+        confirmed: 8,
+        rejected: 52,
+        cancelled: 28,
+        waitlisted: 0,
+        all: 100,
+    });
+    assert.equal(result.pagination.total, 8);
+    assert.equal(result.pagination.pageCount, 2);
     assert.equal(result.items[0].toJSON().category.tournament.title, 'NYX Open');
     assert.deepEqual(result.items[0].toJSON().category.ageGroup, {
         id: 2,

@@ -460,7 +460,7 @@ test('prevents a second payment from being approved for the same registration', 
 });
 
 test('lists all admin payment statuses with filtering and pagination', async () => {
-    const calls = {};
+    const calls = { counts: [] };
     const listedPayment = paymentRecord({
         registration: {
             ...paymentRecord().registration,
@@ -488,8 +488,13 @@ test('lists all admin payment statuses with filtering and pagination', async () 
                 return [listedPayment];
             },
             count: async (args) => {
-                calls.count = args;
-                return 24;
+                calls.counts.push(args);
+                if (!args.where.status) return 100;
+                return {
+                    submitted: 12,
+                    paid: 8,
+                    rejected: 80,
+                }[args.where.status];
             },
         },
     };
@@ -502,7 +507,7 @@ test('lists all admin payment statuses with filtering and pagination', async () 
     });
 
     assert.deepEqual(calls.findMany.where, {});
-    assert.deepEqual(calls.count.where, {});
+    assert.equal(calls.counts.length, 5);
     assert.deepEqual(calls.findMany.orderBy, { createdAt: 'desc' });
     assert.equal(calls.findMany.skip, 10);
     assert.equal(calls.findMany.take, 10);
@@ -510,7 +515,13 @@ test('lists all admin payment statuses with filtering and pagination', async () 
         calls.findMany.include.registration.include.members.include.user.select.profile,
         { select: { clubName: true } },
     );
-    assert.equal(result.pagination.total, 24);
+    assert.equal(result.pagination.total, 100);
+    assert.deepEqual(result.statusCounts, {
+        submitted: 12,
+        paid: 8,
+        rejected: 80,
+        all: 100,
+    });
     assert.equal(result.items[0].toJSON().status, 'submitted');
     assert.equal(
         result.items[0].toJSON().registration.members[0].clubName,
