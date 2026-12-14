@@ -374,7 +374,7 @@ test('rejects or cancels pending registrations and notifies every player in the 
     )));
 });
 
-test('only allows admin status actions while a registration is pending', async () => {
+test('only allows cancellation while a registration is pending', async () => {
     const repository = new PrismaRegistrationRepository({
         $transaction: async (callback) => callback({
             $queryRaw: async () => [{ id: 21 }],
@@ -387,7 +387,60 @@ test('only allows admin status actions while a registration is pending', async (
 
     await assert.rejects(
         repository.updateStatus(21, { status: 'cancelled' }),
-        { statusCode: 409, message: 'Only pending registrations can be rejected or cancelled.' },
+        {
+            statusCode: 409,
+            message: 'Only pending registrations or confirmed registrations with a paid payment can be rejected; only pending registrations can be cancelled.',
+        },
+    );
+});
+
+test('allows admins to reject a confirmed registration with a paid payment', async () => {
+    const calls = { update: [], notifications: [] };
+    const transaction = {
+        $queryRaw: async () => [{ id: 21 }],
+        tournamentRegistration: {
+            findUnique: async () => ({
+                status: { name: 'confirmed' },
+                category: {
+                    eventCategory: { name: "Men's Singles" },
+                    tournament: { title: 'NYX Open' },
+                },
+                members: [{ userId: 7 }],
+                payments: [{ status: 'paid' }],
+            }),
+            update: async ({ data }) => {
+                calls.update.push(data);
+                return {
+                    id: 21,
+                    registeredBy: 7,
+                    status: { name: 'rejected' },
+                    category: { eventCategory: { name: "Men's Singles" } },
+                    creator: { id: 7, name: 'Player A' },
+                    members: [],
+                    payments: [{ status: 'paid' }],
+                };
+            },
+        },
+        tournamentRegistrationStatus: {
+            upsert: async ({ where }) => ({ id: 10, name: where.name }),
+        },
+    };
+    const repository = new PrismaRegistrationRepository({
+        $transaction: async (callback) => callback(transaction),
+    }, {
+        create: async (_transaction, notification) => calls.notifications.push(notification),
+    });
+
+    await repository.updateStatus(21, {
+        status: 'rejected',
+        reason: 'Eligibility issue found during review',
+    });
+
+    assert.deepEqual(calls.update, [{ statusId: 10 }]);
+    assert.deepEqual(calls.notifications.map(({ userId }) => userId), [7]);
+    assert.equal(
+        calls.notifications[0].message,
+        "Your registration for NYX Open - Men's Singles was rejected. Reason: Eligibility issue found during review",
     );
 });
 

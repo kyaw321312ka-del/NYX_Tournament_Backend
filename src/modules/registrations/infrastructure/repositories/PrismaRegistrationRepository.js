@@ -820,10 +820,18 @@ class PrismaRegistrationRepository extends RegistrationRepository {
                     payments: { select: { status: true } },
                 },
             });
-            if (registration.status.name !== 'pending') {
-                throw new RegistrationError(409, 'Only pending registrations can be rejected or cancelled.');
+            const isConfirmedRejection = (
+                status === 'rejected'
+                && registration.status.name === 'confirmed'
+                && registration.payments.some(({ status: paymentStatus }) => paymentStatus === 'paid')
+            );
+            if (registration.status.name !== 'pending' && !isConfirmedRejection) {
+                throw new RegistrationError(
+                    409,
+                    'Only pending registrations or confirmed registrations with a paid payment can be rejected; only pending registrations can be cancelled.',
+                );
             }
-            if (registration.payments.some(({ status: paymentStatus }) => (
+            if (registration.status.name === 'pending' && registration.payments.some(({ status: paymentStatus }) => (
                 ['submitted', 'paid'].includes(paymentStatus)
             ))) {
                 throw new RegistrationError(
