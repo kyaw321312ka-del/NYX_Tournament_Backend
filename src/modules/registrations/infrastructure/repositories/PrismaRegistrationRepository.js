@@ -976,10 +976,19 @@ class PrismaRegistrationRepository extends RegistrationRepository {
         const [items, total] = await Promise.all([
             this.prisma.tournamentRegistration.findMany({
                 where: {
-                    registeredBy: ownerId,
+                    OR: [
+                        { registeredBy: ownerId },
+                        { members: { some: { userId: ownerId } } },
+                    ],
                 },
                 include: {
-                    category: { include: { eventCategory: true } },
+                    category: {
+                        include: {
+                            eventCategory: true,
+                            ageGroup: true,
+                            tournament: { select: { id: true, title: true } },
+                        },
+                    },
                     creator: { select: { id: true, name: true } },
                     status: true,
                     payments: { orderBy: { createdAt: 'desc' } },
@@ -995,7 +1004,10 @@ class PrismaRegistrationRepository extends RegistrationRepository {
             }),
             this.prisma.tournamentRegistration.count({
                 where: {
-                    registeredBy: ownerId,
+                    OR: [
+                        { registeredBy: ownerId },
+                        { members: { some: { userId: ownerId } } },
+                    ],
                 },
             }),
         ]);

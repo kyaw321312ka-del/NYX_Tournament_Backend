@@ -660,3 +660,72 @@ test('lists all admin registrations with a status filter, pagination, and tourna
     });
     assert.equal(result.items[0].toJSON().members[0].user.clubName, 'Yangon Club');
 });
+
+test('lists player registrations they created or joined with category and age-group details', async () => {
+    const calls = {};
+    const playerId = 8;
+    const registration = {
+        id: 45,
+        tournamentCategoryId: 6,
+        registeredBy: 7,
+        registeredAt: new Date('2026-12-10T00:00:00Z'),
+        status: { id: 2, name: 'confirmed' },
+        category: {
+            id: 6,
+            eventCategory: {
+                categoryCode: 'XD',
+                name: 'Mixed Doubles',
+                pairingType: 'mixed_doubles',
+            },
+            ageGroup: { id: 3, name: 'Under 17', age: 16 },
+            entryFee: '50000.00',
+            tournament: { id: 9, title: 'NYX Open' },
+        },
+        creator: { id: 7, name: 'Partner A' },
+        members: [{
+            id: 45,
+            userId: playerId,
+            user: { id: playerId, name: 'Player B', email: 'playerb@example.com' },
+        }],
+        payments: [],
+    };
+    const prisma = {
+        tournamentRegistration: {
+            findMany: async (args) => {
+                calls.findMany = args;
+                return [registration];
+            },
+            count: async (args) => {
+                calls.count = args;
+                return 1;
+            },
+        },
+    };
+    const repository = new PrismaRegistrationRepository(prisma);
+
+    const result = await repository.listByUser(playerId, { page: 1, pageSize: 20 });
+
+    const expectedWhere = {
+        OR: [
+            { registeredBy: playerId },
+            { members: { some: { userId: playerId } } },
+        ],
+    };
+    assert.deepEqual(calls.findMany.where, expectedWhere);
+    assert.deepEqual(calls.count.where, expectedWhere);
+    assert.equal(calls.findMany.include.category.include.ageGroup, true);
+    assert.deepEqual(
+        result.items[0].toJSON().category,
+        {
+            id: 6,
+            tournamentId: undefined,
+            categoryCode: 'XD',
+            categoryName: 'Mixed Doubles',
+            ageGroup: { id: 3, name: 'Under 17', age: 16 },
+            entryFee: '50000.00',
+            tournament: { id: 9, title: 'NYX Open' },
+        },
+    );
+    assert.equal(result.items[0].toJSON().status.name, 'confirmed');
+    assert.equal(result.pagination.total, 1);
+});
