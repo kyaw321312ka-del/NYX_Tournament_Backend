@@ -64,6 +64,7 @@ function createPaymentController({ tournamentPayments }) {
                     data: result.items.map((item) => item.toJSON()),
                     pagination: result.pagination,
                     statusCounts: result.statusCounts,
+                    paymentTotals: result.paymentTotals,
                 });
             } catch (error) {
                 return next(error);

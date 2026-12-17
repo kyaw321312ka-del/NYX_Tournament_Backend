@@ -273,9 +273,14 @@ class PrismaTournamentPaymentRepository {
                 ...paymentStatuses.map((paymentStatus) => (
                     this.prisma.tournamentPayment.count({ where: { status: paymentStatus } })
                 )),
+                this.prisma.tournamentPayment.groupBy({
+                    by: ['currency'],
+                    where,
+                    _sum: { amount: true },
+                }),
             ]
             : [];
-        const [items, total, ...statusTotals] = await Promise.all([
+        const [items, total, ...adminSummary] = await Promise.all([
             this.prisma.tournamentPayment.findMany({
                 where,
                 include: paymentInclude,
@@ -287,18 +292,24 @@ class PrismaTournamentPaymentRepository {
             ...statusCountQueries,
         ]);
         let statusCounts;
+        let paymentTotals;
         if (includeStatusCounts) {
             statusCounts = Object.fromEntries(
                 paymentStatuses.map((paymentStatus, index) => [
                     paymentStatus,
-                    statusTotals[index + 1],
+                    adminSummary[index + 1],
                 ]),
             );
-            statusCounts.all = statusTotals[0];
+            statusCounts.all = adminSummary[0];
+            paymentTotals = adminSummary[4].map(({ currency, _sum }) => ({
+                currency,
+                amount: _sum.amount?.toString() ?? '0',
+            }));
         }
         return {
             items: items.map((item) => TournamentPayment.fromRecord(item)),
             ...(statusCounts ? { statusCounts } : {}),
+            ...(paymentTotals ? { paymentTotals } : {}),
             pagination: {
                 page,
                 pageSize,

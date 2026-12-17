@@ -460,7 +460,7 @@ test('prevents a second payment from being approved for the same registration', 
 });
 
 test('lists all admin payment statuses with filtering and pagination', async () => {
-    const calls = { counts: [] };
+    const calls = { counts: [], groupBy: null };
     const listedPayment = paymentRecord({
         registration: {
             ...paymentRecord().registration,
@@ -496,6 +496,13 @@ test('lists all admin payment statuses with filtering and pagination', async () 
                     rejected: 80,
                 }[args.where.status];
             },
+            groupBy: async (args) => {
+                calls.groupBy = args;
+                return [
+                    { currency: 'MMK', _sum: { amount: '125000.00' } },
+                    { currency: 'USD', _sum: { amount: '25.00' } },
+                ];
+            },
         },
     };
     const repository = new PrismaTournamentPaymentRepository(prisma);
@@ -507,6 +514,11 @@ test('lists all admin payment statuses with filtering and pagination', async () 
     });
 
     assert.deepEqual(calls.findMany.where, {});
+    assert.deepEqual(calls.groupBy, {
+        by: ['currency'],
+        where: {},
+        _sum: { amount: true },
+    });
     assert.equal(calls.counts.length, 5);
     assert.deepEqual(calls.findMany.orderBy, { createdAt: 'desc' });
     assert.equal(calls.findMany.skip, 10);
@@ -522,6 +534,10 @@ test('lists all admin payment statuses with filtering and pagination', async () 
         rejected: 80,
         all: 100,
     });
+    assert.deepEqual(result.paymentTotals, [
+        { currency: 'MMK', amount: '125000.00' },
+        { currency: 'USD', amount: '25.00' },
+    ]);
     assert.equal(result.items[0].toJSON().status, 'submitted');
     assert.equal(
         result.items[0].toJSON().registration.members[0].clubName,
