@@ -13,18 +13,39 @@ const createAdminTournamentRouter = require('../modules/tournaments/presentation
 const tournamentSchemas = require('../modules/tournaments/presentation/validators/tournamentSchemas');
 const createRequireAdmin = require('../shared/middleware/requireAdmin');
 const createBlockAdminFromPublic = require('../shared/middleware/blockAdminFromPublic');
+const cacheService = require('../shared/cache/CacheService');
 
 function createTournamentModule({ prisma, authenticate, notificationService }) {
     const tournamentRepository = new PrismaTournamentRepository(prisma, notificationService);
     const bannerStorage = new LocalTournamentBannerStorage();
     const controller = createTournamentController({
-        createTournament: new CreateTournament({ tournamentRepository, bannerStorage }),
+        createTournament: new CreateTournament({
+            tournamentRepository,
+            bannerStorage,
+            cacheService,
+        }),
         getTournament: new GetTournament({ tournamentRepository }),
-        listTournaments: new ListTournaments({ tournamentRepository }),
-        updateTournament: new UpdateTournament({ tournamentRepository, bannerStorage }),
-        publishTournament: new PublishTournament({ tournamentRepository }),
-        unpublishTournament: new UnpublishTournament({ tournamentRepository }),
-        deleteTournament: new DeleteTournament({ tournamentRepository }),
+        listTournaments: new ListTournaments({
+            tournamentRepository,
+            cacheService,
+        }),
+        updateTournament: new UpdateTournament({
+            tournamentRepository,
+            bannerStorage,
+            cacheService,
+        }),
+        publishTournament: new PublishTournament({
+            tournamentRepository,
+            cacheService,
+        }),
+        unpublishTournament: new UnpublishTournament({
+            tournamentRepository,
+            cacheService,
+        }),
+        deleteTournament: new DeleteTournament({
+            tournamentRepository,
+            cacheService,
+        }),
     });
 
     const requireAdmin = createRequireAdmin(prisma);

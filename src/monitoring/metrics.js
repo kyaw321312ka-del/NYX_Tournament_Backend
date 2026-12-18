@@ -22,8 +22,57 @@ const httpRequestDuration = new client.Histogram({
     registers: [register],
 });
 
+const cacheHitsTotal = new client.Gauge({
+    name: 'nyx_cache_hits_total',
+    help: 'Current process total of successful cache reads.',
+    registers: [register],
+});
+
+const cacheMissesTotal = new client.Gauge({
+    name: 'nyx_cache_misses_total',
+    help: 'Current process total of cache misses.',
+    registers: [register],
+});
+
+const cacheSetsTotal = new client.Gauge({
+    name: 'nyx_cache_sets_total',
+    help: 'Current process total of successful cache writes.',
+    registers: [register],
+});
+
+const cacheDeletesTotal = new client.Gauge({
+    name: 'nyx_cache_deletes_total',
+    help: 'Current process total of deleted cache keys.',
+    registers: [register],
+});
+
+const cacheInvalidationsTotal = new client.Gauge({
+    name: 'nyx_cache_invalidations_total',
+    help: 'Current process total of successful cache invalidation operations.',
+    registers: [register],
+});
+
+const cacheInvalidationErrorsTotal = new client.Gauge({
+    name: 'nyx_cache_invalidation_errors_total',
+    help: 'Current process total of failed cache invalidation operations.',
+    registers: [register],
+});
+
+const cacheErrorsTotal = new client.Gauge({
+    name: 'nyx_cache_errors_total',
+    help: 'Current process total of cache operation errors.',
+    registers: [register],
+});
+
 module.exports = {
     register,
     httpRequestsTotal,
     httpRequestDuration,
+    cacheHitsTotal,
+    cacheMissesTotal,
+    cacheSetsTotal,
+    cacheDeletesTotal,
+    cacheInvalidationsTotal,
+    cacheInvalidationErrorsTotal,
+    cacheErrorsTotal,
 };

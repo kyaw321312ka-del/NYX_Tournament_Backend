@@ -1,10 +1,19 @@
 class DeleteTournament {
-    constructor({ tournamentRepository }) {
+    constructor({ tournamentRepository, cacheService }) {
         this.tournamentRepository = tournamentRepository;
+        this.cacheService = cacheService;
     }
 
-    execute(id, userId) {
-        return this.tournamentRepository.deleteOwned(id, userId);
+    async execute(id, userId) {
+        const result = await this.tournamentRepository.deleteOwned(id, userId);
+
+        try {
+            await this.cacheService.delByPattern('tournaments:list:*');
+        } catch (error) {
+            console.error('Tournament cache invalidation failed:', error);
+        }
+
+        return result;
     }
 }
 
