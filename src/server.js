@@ -2,7 +2,7 @@ require('dotenv').config();
 
 const app = require('./app');
 const { port } = require('./config/server');
-const { connectRedis, redisClient } = require('./config/redis');
+const { connectRedis, disconnectRedis } = require('./config/redis');
 
 let server;
 let shutdownPromise;
@@ -39,17 +39,11 @@ function shutdown(signal) {
             }
         }
 
-        if (redisClient.isOpen) {
-            try {
-                if (redisClient.isReady) {
-                    await redisClient.quit();
-                } else {
-                    redisClient.destroy();
-                }
-            } catch (error) {
-                console.error('Failed to disconnect from Redis:', error);
-                process.exitCode = 1;
-            }
+        try {
+            await disconnectRedis();
+        } catch (error) {
+            console.error('Failed to disconnect from Redis:', error);
+            process.exitCode = 1;
         }
 
         try {

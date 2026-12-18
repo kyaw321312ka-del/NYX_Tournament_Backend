@@ -47,7 +47,10 @@ The host must have the application repository checked out with an `origin`
 remote that can fetch `main`. Its production `.env` must already be configured
 in the application root, including `DATABASE_URL`; deployment loads the value
 from that file for its preflight check without printing it. Configure the cPanel
-application to use Node.js 24; deployment activates
+application with `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from
+the Upstash database details. The application uses Upstash REST over HTTPS in
+production; do not configure the TCP `REDIS_URL` there. Keep the REST token
+private. Configure the cPanel application to use Node.js 24; deployment activates
 `/home/magwkdjx/nodevenv/repositories/NYX_Tournament_Backend/24/bin/activate`.
 The workflow runs `npm install --include=dev --no-audit --no-fund`, verifies
 the cPanel `node_modules` symlink remains intact, then runs `prisma generate`

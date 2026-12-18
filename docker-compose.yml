@@ -44,6 +44,8 @@ services:
       NODE_ENV: development
       PORT: 3000
       REDIS_URL: redis://redis:6379
+      UPSTASH_REDIS_REST_URL: ""
+      UPSTASH_REDIS_REST_TOKEN: ""
       DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL to use host db in root .env}
       DOCKER_MYSQL_DATABASE: ""
       DOCKER_MYSQL_USER: ""
