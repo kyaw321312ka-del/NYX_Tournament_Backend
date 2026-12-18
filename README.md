@@ -2,7 +2,7 @@
 
 ## Local Docker development
 
-The root `docker-compose.yml` and `Dockerfile` run the API, MariaDB, and
+The root `docker-compose.yml` and `Dockerfile` run the API, MariaDB, Redis, and
 phpMyAdmin locally. If you do not already have a root `.env`, copy
 `.env.example` to `.env` and configure the local Docker passwords and required
 API settings. Keep `DATABASE_URL` for your local API setup and set
@@ -14,11 +14,13 @@ docker compose up --build -d
 ```
 
 Open <http://localhost:3000> for the API and <http://localhost:8080> for
-phpMyAdmin. Log in to phpMyAdmin with `DOCKER_MYSQL_USER` and
-`DOCKER_MYSQL_PASSWORD` from `.env`. To stop the services without deleting the
-database or uploaded files, run `docker compose down`. The named volumes
-persist until explicitly removed; do not use this development setup for
-production.
+phpMyAdmin. Redis is available at `redis://127.0.0.1:6379` from Windows and
+`redis://redis:6379` from other Compose containers. Check its health with
+`docker compose exec redis redis-cli ping`. Log in to phpMyAdmin with
+`DOCKER_MYSQL_USER` and `DOCKER_MYSQL_PASSWORD` from `.env`. To stop the
+services without deleting the database, Redis data, or uploaded files, run
+`docker compose down`. The named volumes persist until explicitly removed; do
+not use this development setup for production.
 
 ## GitHub Actions deployment
 
