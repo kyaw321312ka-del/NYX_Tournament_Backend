@@ -36,6 +36,9 @@ function createTournamentController({
                     ...req.validatedQuery,
                     userId: req.auth?.userId ?? null,
                 });
+                if (result.cacheStatus) {
+                    res.set('X-Cache-Status', result.cacheStatus);
+                }
                 return res.status(200).json({
                     success: true,
                     data: result.items.map((item) => item.toJSON()),

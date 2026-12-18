@@ -57,6 +57,7 @@ test('ListTournaments', async (t) => {
         assert.equal(tournamentRepository.listCalls.length, 1);
         assert.equal(result.items.length, 1);
         assert.equal(result.items[0].id, 'tournament-1');
+        assert.equal(result.cacheStatus, 'MISS');
 
         assert.equal(cache.size, 1);
     });
@@ -70,6 +71,7 @@ test('ListTournaments', async (t) => {
         assert.equal(tournamentRepository.listCalls.length, 1);
         assert.equal(secondResult.items.length, 1);
         assert.ok(secondResult.items[0] instanceof Tournament);
+        assert.equal(secondResult.cacheStatus, 'HIT');
     });
 
     await t.test('different users use separate cache entries', async () => {

@@ -22,6 +22,7 @@ class ListTournaments {
             return {
                 items: cachedResult.items.map((item) => Tournament.fromRecord(item)),
                 pagination: cachedResult.pagination,
+                cacheStatus: 'HIT',
             };
         }
 
@@ -38,7 +39,10 @@ class ListTournaments {
 
         await this.cacheService.set(cacheKey, cacheData, 300);
 
-        return result;
+        return {
+            ...result,
+            cacheStatus: 'MISS',
+        };
     }
 
     executeAdmin({ page = 1, pageSize = 20 }) {
