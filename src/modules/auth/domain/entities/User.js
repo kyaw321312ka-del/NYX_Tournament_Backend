@@ -1,3 +1,5 @@
+const calculateAge = require('../../../../shared/date/calculateAge');
+
 class User {
   constructor(record) {
     Object.assign(this, record);
@@ -41,6 +43,7 @@ class User {
     const documents = this.identityDocuments;
     return {
       ...profile,
+      age: calculateAge(profile.birthday),
       updatedAt: this.updatedAt ?? null,
       identityDocuments: {
         frontUploaded: Boolean(documents?.frontImageUrl),

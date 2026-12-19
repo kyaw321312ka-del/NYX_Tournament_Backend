@@ -101,3 +101,27 @@ test('account profile includes categories and document status without exposing s
   assert.equal('frontImageUrl' in account.identityDocuments, false);
   assert.equal(account.updatedAt.toISOString(), '2026-11-20T00:00:00.000Z');
 });
+
+test('account profile includes age derived from the birthday', () => {
+  const user = User.fromRecord({
+    id: 8,
+    name: 'Player',
+    email: 'player@example.com',
+    role: { name: 'user' },
+    birthday: new Date('2000-01-01T00:00:00.000Z'),
+  });
+
+  assert.equal(user.toAccountProfile().age, new Date().getUTCFullYear() - 2000);
+});
+
+test('account profile returns a null age when birthday is missing', () => {
+  const user = User.fromRecord({
+    id: 8,
+    name: 'Player',
+    email: 'player@example.com',
+    role: { name: 'user' },
+    birthday: null,
+  });
+
+  assert.equal(user.toAccountProfile().age, null);
+});
