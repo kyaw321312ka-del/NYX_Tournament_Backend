@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const PrismaUserRepository = require('./PrismaUserRepository');
+const calculateAge = require('../../../../shared/date/calculateAge');
 
 test('loads only the authenticated user account fields for their profile', async () => {
     let query;
@@ -155,7 +156,11 @@ test('lists player rows with cumulative points and identity-review status', asyn
                         name: 'Min Thant',
                         email: 'minthant@example.com',
                         phno: '09250123789',
-                        profile: { clubName: 'Yangon Badminton Club', gender: 'male' },
+                        profile: {
+                            clubName: 'Yangon Badminton Club',
+                            gender: 'male',
+                            birthday: new Date('2000-01-01T00:00:00.000Z'),
+                        },
                         identityDocuments: { verificationStatus: 'approved' },
                     },
                     {
@@ -190,6 +195,11 @@ test('lists player rows with cumulative points and identity-review status', asyn
 
     assert.equal(userQuery.skip, 0);
     assert.equal(userQuery.take, 20);
+    assert.deepEqual(userQuery.select.profile.select, {
+        clubName: true,
+        gender: true,
+        birthday: true,
+    });
     assert.deepEqual(countQueries[0], { role: { is: { name: 'user' } } });
     assert.deepEqual(countQueries[1].OR, [
         { identityDocuments: { is: null } },
@@ -216,6 +226,7 @@ test('lists player rows with cumulative points and identity-review status', asyn
             playerId: '#NYX-8842',
             athleteName: 'Min Thant',
             gender: 'male',
+            age: calculateAge(new Date('2000-01-01T00:00:00.000Z')),
             teamClub: 'Yangon Badminton Club',
             contactEmail: 'minthant@example.com',
             phoneNumber: '09250123789',
@@ -227,6 +238,7 @@ test('lists player rows with cumulative points and identity-review status', asyn
             playerId: '#NYX-8843',
             athleteName: 'Aung Myo',
             gender: 'female',
+            age: null,
             teamClub: 'Mandalay Heroes Club',
             contactEmail: 'aungmyo@example.com',
             phoneNumber: '09252998877',

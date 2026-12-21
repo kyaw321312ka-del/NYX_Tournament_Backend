@@ -1,4 +1,5 @@
 const HttpError = require('../../../../shared/errors/HttpError');
+const calculateAge = require('../../../../shared/date/calculateAge');
 
 class PrismaUserRepository {
     constructor(prisma) {
@@ -81,7 +82,13 @@ class PrismaUserRepository {
                     name: true,
                     email: true,
                     phno: true,
-                    profile: { select: { clubName: true, gender: true } },
+                    profile: {
+                        select: {
+                            clubName: true,
+                            gender: true,
+                            birthday: true,
+                        },
+                    },
                     identityDocuments: { select: { verificationStatus: true } },
                 },
             }),
@@ -136,6 +143,7 @@ class PrismaUserRepository {
                     playerId: `#NYX-${user.id}`,
                     athleteName: user.name,
                     gender: user.profile?.gender ?? null,
+                    age: calculateAge(user.profile?.birthday),
                     teamClub: user.profile?.clubName ?? null,
                     contactEmail: user.email,
                     phoneNumber: user.phno,
