@@ -74,6 +74,34 @@ test('ListTournaments', async (t) => {
         assert.equal(secondResult.cacheStatus, 'HIT');
     });
 
+    await t.test('cache read failure falls back to the repository', async () => {
+        const { useCase, tournamentRepository, cacheService } =
+            createDependencies();
+        cacheService.get = async () => {
+            throw new Error('Redis unavailable');
+        };
+
+        const result = await useCase.execute();
+
+        assert.equal(tournamentRepository.listCalls.length, 1);
+        assert.equal(result.items[0].id, 'tournament-1');
+        assert.equal(result.cacheStatus, 'MISS');
+    });
+
+    await t.test('cache write failure still returns the repository result', async () => {
+        const { useCase, tournamentRepository, cacheService } =
+            createDependencies();
+        cacheService.set = async () => {
+            throw new Error('Redis unavailable');
+        };
+
+        const result = await useCase.execute();
+
+        assert.equal(tournamentRepository.listCalls.length, 1);
+        assert.equal(result.items[0].id, 'tournament-1');
+        assert.equal(result.cacheStatus, 'MISS');
+    });
+
     await t.test('different users use separate cache entries', async () => {
         const { useCase, tournamentRepository } = createDependencies();
 

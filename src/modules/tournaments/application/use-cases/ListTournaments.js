@@ -16,7 +16,12 @@ class ListTournaments {
             `size:${pageSize}`,
         ].join(':');
 
-        const cachedResult = await this.cacheService.get(cacheKey);
+        let cachedResult = null;
+        try {
+            cachedResult = await this.cacheService.get(cacheKey);
+        } catch (error) {
+            console.error('Tournament list cache read failed:', error);
+        }
 
         if (cachedResult !== null) {
             return {
@@ -37,7 +42,11 @@ class ListTournaments {
             pagination: result.pagination,
         };
 
-        await this.cacheService.set(cacheKey, cacheData, 300);
+        try {
+            await this.cacheService.set(cacheKey, cacheData, 300);
+        } catch (error) {
+            console.error('Tournament list cache write failed:', error);
+        }
 
         return {
             ...result,

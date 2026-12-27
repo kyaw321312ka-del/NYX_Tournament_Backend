@@ -52,6 +52,10 @@ the Upstash database details. The application uses Upstash REST over HTTPS in
 production; do not configure the TCP `REDIS_URL` there. Keep the REST token
 private. Configure the cPanel application to use Node.js 24; deployment activates
 `/home/magwkdjx/nodevenv/repositories/NYX_Tournament_Backend/24/bin/activate`.
+Redis is an optional cache: REST requests and native Redis commands have a
+3-second timeout, and the server waits no more than 3 seconds for its initial
+Redis check before starting without the cache. Tournament listing falls back to
+MySQL when cache reads or writes fail.
 The workflow runs `npm install --include=dev --no-audit --no-fund`, verifies
 the cPanel `node_modules` symlink remains intact, then runs `prisma generate`
 and `prisma migrate deploy` before restarting Passenger via `tmp/restart.txt`.

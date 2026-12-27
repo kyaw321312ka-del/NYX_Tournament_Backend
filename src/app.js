@@ -114,6 +114,10 @@ app.use('/api/notifications', notificationModule.routes);
 app.use('/api', drawRoutes);
 app.use('/api', contactSupportRoutes);
 
+app.get('/health', (req, res) => {
+    res.json({ status: 'ok' });
+});
+
 app.get('/', (req, res) => {
     res.json({ message: 'Node.js API is running!' });
 });

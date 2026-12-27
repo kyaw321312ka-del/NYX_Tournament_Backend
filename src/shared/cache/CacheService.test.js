@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { redisClient } = require('../../config/redis');
+const redisConfig = require('../../config/redis');
+const { redisClient } = redisConfig;
 const { register } = require('../../monitoring/metrics');
 const cacheService = require('./CacheService');
 
@@ -9,13 +10,16 @@ function stubRedis(t, methods) {
     const originals = Object.fromEntries(
         Object.keys(methods).map((method) => [method, redisClient[method]]),
     );
+    const originalEnsureRedisConnected = redisConfig.ensureRedisConnected;
 
     for (const [method, implementation] of Object.entries(methods)) {
         redisClient[method] = implementation;
     }
+    redisConfig.ensureRedisConnected = async () => {};
 
     t.after(() => {
         Object.assign(redisClient, originals);
+        redisConfig.ensureRedisConnected = originalEnsureRedisConnected;
         cacheService.resetMetrics();
     });
 
@@ -98,6 +102,20 @@ test('counts pattern invalidation failures separately from other Redis errors', 
         totalReads: 0,
         hitRate: 0,
     });
+});
+
+test('bounds time spent waiting for Redis to connect or respond', async (t) => {
+    stubRedis(t, {
+        get: () => new Promise(() => {}),
+    });
+    redisConfig.ensureRedisConnected = () => new Promise(() => {});
+
+    await assert.rejects(
+        cacheService.get('unavailable'),
+        /Redis operation timed out after 3000ms/,
+    );
+
+    assert.equal(cacheService.getMetrics().errors, 1);
 });
 
 test('exposes cache metrics as gauges in the existing Prometheus registry', async (t) => {

@@ -2,6 +2,8 @@ const { Redis } = require('@upstash/redis');
 const { createClient } = require('redis');
 const createUpstashRedisAdapter = require('./upstashRedisAdapter');
 
+const REDIS_COMMAND_TIMEOUT_MS = 3000;
+const REDIS_CONNECT_TIMEOUT_MS = 3000;
 const restUrl = process.env.UPSTASH_REDIS_REST_URL?.trim();
 const restToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
 const hasRestConfig = Boolean(restUrl || restToken);
@@ -28,6 +30,7 @@ if (process.env.NODE_ENV === 'production' && !hasRestConfig) {
 let redisClient;
 let connectRedis;
 let disconnectRedis;
+let ensureRedisConnected;
 
 if (hasRestConfig) {
     if (!restUrl.startsWith('https://')) {
@@ -39,8 +42,11 @@ if (hasRestConfig) {
         token: restToken,
         automaticDeserialization: false,
         enableTelemetry: false,
+        retry: false,
+        signal: () => AbortSignal.timeout(REDIS_COMMAND_TIMEOUT_MS),
     });
     redisClient = createUpstashRedisAdapter(upstashClient);
+    ensureRedisConnected = async () => {};
     connectRedis = async () => {
         await upstashClient.ping();
         console.log('Upstash Redis REST: Connected and ready');
@@ -49,6 +55,14 @@ if (hasRestConfig) {
 } else {
     const nodeRedisClient = createClient({
         url: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
+        socket: {
+            connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
+            reconnectStrategy: false,
+        },
+        commandOptions: {
+            timeout: REDIS_COMMAND_TIMEOUT_MS,
+            rejectInFlight: true,
+        },
     });
 
     nodeRedisClient.on('connect', () => {
@@ -81,11 +95,21 @@ if (hasRestConfig) {
     });
 
     redisClient = nodeRedisClient;
-    connectRedis = async () => {
-        if (!nodeRedisClient.isOpen) {
-            await nodeRedisClient.connect();
+    let connectionPromise;
+    ensureRedisConnected = async () => {
+        if (nodeRedisClient.isReady) {
+            return;
         }
+
+        if (!connectionPromise) {
+            connectionPromise = nodeRedisClient.connect().finally(() => {
+                connectionPromise = undefined;
+            });
+        }
+
+        await connectionPromise;
     };
+    connectRedis = ensureRedisConnected;
     disconnectRedis = async () => {
         if (!nodeRedisClient.isOpen) {
             return;
@@ -103,4 +127,6 @@ module.exports = {
     redisClient,
     connectRedis,
     disconnectRedis,
+    ensureRedisConnected,
+    REDIS_COMMAND_TIMEOUT_MS,
 };

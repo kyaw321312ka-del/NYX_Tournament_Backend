@@ -1,4 +1,5 @@
-const { redisClient } = require('../../config/redis');
+const redisConfig = require('../../config/redis');
+const { redisClient } = redisConfig;
 const {
     cacheHitsTotal,
     cacheMissesTotal,
@@ -38,7 +39,9 @@ class CacheService {
 
     async get(key) {
         try {
-            const cachedData = await redisClient.get(key);
+            const cachedData = await this.executeRedisCommand(
+                () => redisClient.get(key),
+            );
 
             if (cachedData === null) {
                 this.metrics.misses++;
@@ -62,9 +65,11 @@ class CacheService {
         try {
             const serializedData = JSON.stringify(value);
 
-            await redisClient.set(key, serializedData, {
-                EX: ttlSeconds,
-            });
+            await this.executeRedisCommand(
+                () => redisClient.set(key, serializedData, {
+                    EX: ttlSeconds,
+                }),
+            );
 
             this.metrics.sets++;
             this.syncPrometheusMetrics();
@@ -77,7 +82,9 @@ class CacheService {
 
     async del(key) {
         try {
-            const deletedCount = await redisClient.del(key);
+            const deletedCount = await this.executeRedisCommand(
+                () => redisClient.del(key),
+            );
 
             this.metrics.deletes += deletedCount;
             this.syncPrometheusMetrics();
@@ -96,15 +103,19 @@ class CacheService {
             let deletedCount = 0;
 
             do {
-                const result = await redisClient.scan(cursor, {
-                    MATCH: pattern,
-                    COUNT: 100,
-                });
+                const result = await this.executeRedisCommand(
+                    () => redisClient.scan(cursor, {
+                        MATCH: pattern,
+                        COUNT: 100,
+                    }),
+                );
 
                 cursor = result.cursor;
 
                 if (result.keys.length > 0) {
-                    deletedCount += await redisClient.del(result.keys);
+                    deletedCount += await this.executeRedisCommand(
+                        () => redisClient.del(result.keys),
+                    );
                 }
             } while (cursor !== '0');
 
@@ -122,11 +133,35 @@ class CacheService {
 
     async exists(key) {
         try {
-            return (await redisClient.exists(key)) === 1;
+            return (await this.executeRedisCommand(
+                () => redisClient.exists(key),
+            )) === 1;
         } catch (error) {
             this.metrics.errors++;
             this.syncPrometheusMetrics();
             throw error;
+        }
+    }
+
+    async executeRedisCommand(command) {
+        let timeout;
+
+        try {
+            return await Promise.race([
+                (async () => {
+                    await redisConfig.ensureRedisConnected();
+                    return command();
+                })(),
+                new Promise((resolve, reject) => {
+                    timeout = setTimeout(() => {
+                        reject(new Error(
+                            `Redis operation timed out after ${redisConfig.REDIS_COMMAND_TIMEOUT_MS}ms.`,
+                        ));
+                    }, redisConfig.REDIS_COMMAND_TIMEOUT_MS);
+                }),
+            ]);
+        } finally {
+            clearTimeout(timeout);
         }
     }
 

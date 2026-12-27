@@ -4,20 +4,33 @@ const app = require('./app');
 const { port } = require('./config/server');
 const { connectRedis, disconnectRedis } = require('./config/redis');
 
+const REDIS_STARTUP_TIMEOUT_MS = 3000;
 let server;
 let shutdownPromise;
 
 async function startServer() {
+    let startupTimeout;
     try {
-        await connectRedis();
-        server = app.listen(port, () => {
-            console.log(`Server running at http://localhost:${port}`);
-        });
+        await Promise.race([
+            connectRedis(),
+            new Promise((resolve, reject) => {
+                startupTimeout = setTimeout(() => {
+                    reject(new Error('Redis startup check timed out.'));
+                }, REDIS_STARTUP_TIMEOUT_MS);
+            }),
+        ]);
     } catch (error) {
-        console.error('Failed to connect to Redis:', error);
-        process.exitCode = 1;
-        await shutdown('STARTUP FAILURE');
+        console.error('Redis unavailable during startup; continuing without cache:', {
+            name: error?.name || 'Error',
+            code: error?.code,
+        });
+    } finally {
+        clearTimeout(startupTimeout);
     }
+
+    server = app.listen(port, () => {
+        console.log(`Server running at http://localhost:${port}`);
+    });
 }
 
 function shutdown(signal) {

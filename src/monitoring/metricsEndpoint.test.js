@@ -23,6 +23,10 @@ test('protects the metrics endpoint and serves Prometheus output for a valid tok
 
     const { port } = server.address();
     const baseUrl = `http://127.0.0.1:${port}`;
+    const healthCheck = await fetch(`${baseUrl}/health`);
+    assert.equal(healthCheck.status, 200);
+    assert.deepEqual(await healthCheck.json(), { status: 'ok' });
+
     const unauthorized = await fetch(`${baseUrl}/metrics`);
     assert.equal(unauthorized.status, 401);
     await unauthorized.text();
