@@ -168,6 +168,51 @@ class PrismaUserRepository {
         };
     }
 
+    async listPublicPlayers({ page, pageSize }) {
+        const where = {
+            role: { is: { name: 'user' } },
+            identityDocuments: {
+                is: { verificationStatus: 'approved' },
+            },
+        };
+        const [users, total] = await Promise.all([
+            this.prisma.user.findMany({
+                where,
+                orderBy: { id: 'asc' },
+                skip: (page - 1) * pageSize,
+                take: pageSize,
+                select: {
+                    id: true,
+                    name: true,
+                    profile: {
+                        select: {
+                            birthday: true,
+                            clubName: true,
+                            profileImageUrl: true,
+                        },
+                    },
+                },
+            }),
+            this.prisma.user.count({ where }),
+        ]);
+
+        return {
+            items: users.map((user) => ({
+                id: user.id,
+                name: user.name,
+                age: calculateAge(user.profile?.birthday),
+                clubName: user.profile?.clubName ?? null,
+                profileImageUrl: user.profile?.profileImageUrl ?? null,
+            })),
+            pagination: {
+                page,
+                pageSize,
+                total,
+                pageCount: Math.ceil(total / pageSize),
+            },
+        };
+    }
+
     async getPlayerDetails(userId) {
         const id = Number(userId);
         const user = await this.prisma.user.findFirst({

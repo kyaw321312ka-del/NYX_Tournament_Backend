@@ -7,6 +7,7 @@ const UpdateUserProfile = require('../modules/users/application/use-cases/Update
 const VerifyEmailChange = require('../modules/users/application/use-cases/VerifyEmailChange');
 const ReviewIdentityDocuments = require('../modules/users/application/use-cases/ReviewIdentityDocuments');
 const ListAdminPlayers = require('../modules/users/application/use-cases/ListAdminPlayers');
+const ListPublicPlayers = require('../modules/users/application/use-cases/ListPublicPlayers');
 const GetAdminPlayerDetails = require('../modules/users/application/use-cases/GetAdminPlayerDetails');
 const GetAdminIdentityDocument = require('../modules/users/application/use-cases/GetAdminIdentityDocument');
 const GetMyProfile = require('../modules/users/application/use-cases/GetMyProfile');
@@ -43,6 +44,7 @@ function createUserModule({ prisma, authenticate }) {
     });
     const reviewIdentityDocuments = new ReviewIdentityDocuments({ userRepository });
     const listAdminPlayers = new ListAdminPlayers({ userRepository });
+    const listPublicPlayers = new ListPublicPlayers({ userRepository });
     const getAdminPlayerDetails = new GetAdminPlayerDetails({ userRepository });
     const getAdminIdentityDocument = new GetAdminIdentityDocument({
         userRepository,
@@ -60,6 +62,7 @@ function createUserModule({ prisma, authenticate }) {
             updateUserProfile,
             verifyEmailChange,
             reviewIdentityDocuments,
+            listPublicPlayers,
             requireAdmin,
         }),
         adminUserRoutes: createAdminUserRouter({

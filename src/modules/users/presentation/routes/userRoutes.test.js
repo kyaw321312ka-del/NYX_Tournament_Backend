@@ -160,3 +160,70 @@ test('admins can approve or reject a user identity-document review', async (t) =
     assert.deepEqual(review, { userId: 23, verificationStatus: 'approved' });
     assert.equal((await response.json()).data.verificationStatus, 'approved');
 });
+
+test('serves a paginated public player profile list without authentication', async (t) => {
+    let requestedPagination;
+    let authenticationCalls = 0;
+    const app = express();
+    app.use('/api/users', createUserRouter({
+        authenticate(req, res, next) {
+            authenticationCalls += 1;
+            next();
+        },
+        requireAdmin(req, res, next) {
+            next();
+        },
+        getMyProfile: { execute: async () => ({}) },
+        updateUserProfile: { execute: async () => ({}) },
+        updatePlayerProfileImage: { execute: async () => ({}) },
+        updateIdentityDocuments: { execute: async () => ({}) },
+        verifyEmailChange: { execute: async () => ({}) },
+        reviewIdentityDocuments: { execute: async () => ({}) },
+        listPublicPlayers: {
+            async execute(pagination) {
+                requestedPagination = pagination;
+                return {
+                    items: [{
+                        id: 4,
+                        name: 'Test Player',
+                        age: 26,
+                        clubName: 'NYX Club',
+                        profileImageUrl: '/uploads/player-profiles/test.png',
+                    }],
+                    pagination: { ...pagination, total: 1, pageCount: 1 },
+                };
+            },
+        },
+    }));
+    app.use((error, req, res, next) => {
+        res.status(error.statusCode ?? 500).json({ message: error.message });
+    });
+
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+    }));
+
+    const response = await fetch(
+        `http://127.0.0.1:${server.address().port}/api/users/players?page=2&pageSize=10`,
+    );
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(authenticationCalls, 0);
+    assert.deepEqual(requestedPagination, { page: 2, pageSize: 10 });
+    assert.deepEqual(body.data, [{
+        id: 4,
+        name: 'Test Player',
+        age: 26,
+        clubName: 'NYX Club',
+        profileImageUrl: '/uploads/player-profiles/test.png',
+    }]);
+    assert.deepEqual(body.pagination, {
+        page: 2,
+        pageSize: 10,
+        total: 1,
+        pageCount: 1,
+    });
+});

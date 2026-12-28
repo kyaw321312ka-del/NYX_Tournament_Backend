@@ -44,6 +44,7 @@ function createUserRouter({
     updateUserProfile,
     verifyEmailChange,
     reviewIdentityDocuments,
+    listPublicPlayers,
     requireAdmin,
 }) {
     const router = express.Router();
@@ -116,6 +117,11 @@ function createUserRouter({
         });
     };
 
+    router.get(
+        '/players',
+        validateRequest(userSchemas.listPublicPlayersSchema, 'query'),
+        UserController.createListPublicPlayersController(listPublicPlayers),
+    );
     router.get('/me', authenticate, UserController.createGetMyProfileController(getMyProfile));
     router.patch(
         '/me',

@@ -128,6 +128,21 @@ function createListAdminPlayersController(listAdminPlayers) {
     };
 }
 
+function createListPublicPlayersController(listPublicPlayers) {
+    return async function listPublicPlayersRequest(req, res, next) {
+        try {
+            const result = await listPublicPlayers.execute(req.validatedQuery);
+            return res.status(200).json({
+                success: true,
+                data: result.items,
+                pagination: result.pagination,
+            });
+        } catch (error) {
+            return next(error);
+        }
+    };
+}
+
 function createGetAdminPlayerDetailsController(getAdminPlayerDetails) {
     return async function getAdminPlayerDetailsRequest(req, res, next) {
         try {
@@ -169,6 +184,7 @@ module.exports = {
     createVerifyEmailChangeController,
     createReviewIdentityDocumentsController,
     createListAdminPlayersController,
+    createListPublicPlayersController,
     createGetAdminPlayerDetailsController,
     createGetAdminIdentityDocumentController,
 };

@@ -69,6 +69,11 @@ const listAdminPlayersSchema = z.object({
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
 }).strict();
 
+const listPublicPlayersSchema = z.object({
+    page: z.coerce.number().int().positive().default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+}).strict();
+
 module.exports = {
     updateProfileSchema,
     verifyEmailChangeSchema,
@@ -76,4 +81,5 @@ module.exports = {
     identityDocumentParamsSchema,
     reviewIdentityDocumentsSchema,
     listAdminPlayersSchema,
+    listPublicPlayersSchema,
 };

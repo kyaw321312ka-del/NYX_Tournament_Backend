@@ -330,6 +330,64 @@ test('looks up identity document filenames only for player accounts', async () =
     assert.deepEqual(query.where, { id: 7, role: { is: { name: 'user' } } });
 });
 
+test('lists public player profile fields without exposing contact or identity data', async () => {
+    let findQuery;
+    let countQuery;
+    const repository = new PrismaUserRepository({
+        user: {
+            findMany: async (args) => {
+                findQuery = args;
+                return [{
+                    id: 4,
+                    name: 'Test Player',
+                    email: 'private@example.com',
+                    profile: {
+                        birthday: new Date('2000-06-15T00:00:00.000Z'),
+                        clubName: 'NYX Club',
+                        profileImageUrl: '/uploads/player-profiles/test.png',
+                    },
+                }];
+            },
+            count: async (args) => {
+                countQuery = args;
+                return 1;
+            },
+        },
+    });
+
+    const result = await repository.listPublicPlayers({ page: 2, pageSize: 10 });
+
+    assert.deepEqual(findQuery.where, {
+        role: { is: { name: 'user' } },
+        identityDocuments: {
+            is: { verificationStatus: 'approved' },
+        },
+    });
+    assert.equal(findQuery.skip, 10);
+    assert.equal(findQuery.take, 10);
+    assert.deepEqual(findQuery.select.profile.select, {
+        birthday: true,
+        clubName: true,
+        profileImageUrl: true,
+    });
+    assert.deepEqual(countQuery.where, {
+        role: { is: { name: 'user' } },
+        identityDocuments: {
+            is: { verificationStatus: 'approved' },
+        },
+    });
+    assert.deepEqual(result, {
+        items: [{
+            id: 4,
+            name: 'Test Player',
+            age: calculateAge(new Date('2000-06-15T00:00:00.000Z')),
+            clubName: 'NYX Club',
+            profileImageUrl: '/uploads/player-profiles/test.png',
+        }],
+        pagination: { page: 2, pageSize: 10, total: 1, pageCount: 1 },
+    });
+});
+
 test('rejects invalid profile categories without updating the user', async () => {
     const prisma = {
         $transaction: async (callback) => callback({
