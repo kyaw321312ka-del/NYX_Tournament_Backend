@@ -1,9 +1,11 @@
 const HttpError = require('../../../../shared/errors/HttpError');
+const invalidateVerifiedPlayersCache = require('./invalidateVerifiedPlayersCache');
 
 class UpdatePlayerProfileImage {
-    constructor({ userRepository, imageStorage }) {
+    constructor({ userRepository, imageStorage, cacheService }) {
         this.userRepository = userRepository;
         this.imageStorage = imageStorage;
+        this.cacheService = cacheService;
     }
 
     async execute(userId, file) {
@@ -24,6 +26,8 @@ class UpdatePlayerProfileImage {
             }
             throw error;
         }
+
+        await invalidateVerifiedPlayersCache(this.cacheService);
 
         if (result.previousProfileImageUrl) {
             try {

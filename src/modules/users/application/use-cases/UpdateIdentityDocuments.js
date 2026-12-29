@@ -1,9 +1,11 @@
 const HttpError = require('../../../../shared/errors/HttpError');
+const invalidateVerifiedPlayersCache = require('./invalidateVerifiedPlayersCache');
 
 class UpdateIdentityDocuments {
-    constructor({ userRepository, documentStorage }) {
+    constructor({ userRepository, documentStorage, cacheService }) {
         this.userRepository = userRepository;
         this.documentStorage = documentStorage;
+        this.cacheService = cacheService;
     }
 
     async execute(userId, files = {}) {
@@ -23,6 +25,7 @@ class UpdateIdentityDocuments {
             }
 
             const result = await this.userRepository.updateIdentityDocuments(userId, storedFiles);
+            await invalidateVerifiedPlayersCache(this.cacheService);
 
             for (const previousFilename of Object.values(result.previousDocuments)) {
                 if (previousFilename) {

@@ -171,6 +171,12 @@ pagination metadata, and global `statusCounts` for `total`, `pending`, `active`,
 and `rejected`. Pending counts include players with no identity-document record
 or a verification status other than approved or rejected.
 
+## Verified player profiles
+
+`GET /api/players/verified?page=1&pageSize=12` returns paginated profile
+summaries for approved players only. Results are cached for five minutes; profile
+and verification changes invalidate the verified-player cache.
+
 ## Account updates and logout
 
 New registrations must include `birthday` as a date-only `YYYY-MM-DD` value.

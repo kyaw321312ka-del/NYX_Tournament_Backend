@@ -11,6 +11,7 @@ const ListPublicPlayers = require('../modules/users/application/use-cases/ListPu
 const GetAdminPlayerDetails = require('../modules/users/application/use-cases/GetAdminPlayerDetails');
 const GetAdminIdentityDocument = require('../modules/users/application/use-cases/GetAdminIdentityDocument');
 const GetMyProfile = require('../modules/users/application/use-cases/GetMyProfile');
+const cacheService = require('../shared/cache/CacheService');
 const OtpService = require('../modules/auth/domain/services/OtpService');
 const EmailOtpSender = require('../modules/auth/infrastructure/services/EmailOtpSender');
 const PasswordHasher = require('../modules/auth/infrastructure/services/PasswordHasher');
@@ -25,10 +26,12 @@ function createUserModule({ prisma, authenticate }) {
     const updatePlayerProfileImage = new UpdatePlayerProfileImage({
         userRepository,
         imageStorage: profileImageStorage,
+        cacheService,
     });
     const updateIdentityDocuments = new UpdateIdentityDocuments({
         userRepository,
         documentStorage: identityDocumentStorage,
+        cacheService,
     });
     const updateUserProfile = new UpdateUserProfile({
         userRepository,
@@ -37,14 +40,24 @@ function createUserModule({ prisma, authenticate }) {
         emailOtpSender: new EmailOtpSender(),
         profileImageStorage,
         identityDocumentStorage,
+        cacheService,
     });
     const verifyEmailChange = new VerifyEmailChange({
         userRepository,
         otpService: new OtpService(),
     });
-    const reviewIdentityDocuments = new ReviewIdentityDocuments({ userRepository });
+    const reviewIdentityDocuments = new ReviewIdentityDocuments({
+        userRepository,
+        cacheService,
+    });
     const listAdminPlayers = new ListAdminPlayers({ userRepository });
-    const listPublicPlayers = new ListPublicPlayers({ userRepository });
+    const listPublicPlayers = new ListPublicPlayers({
+        userRepository,
+        cacheService,
+    });
+    const publicPlayerRoutes = require('../modules/users/presentation/routes/publicPlayerRoutes')({
+        listPublicPlayers,
+    });
     const getAdminPlayerDetails = new GetAdminPlayerDetails({ userRepository });
     const getAdminIdentityDocument = new GetAdminIdentityDocument({
         userRepository,
@@ -65,6 +78,7 @@ function createUserModule({ prisma, authenticate }) {
             listPublicPlayers,
             requireAdmin,
         }),
+        publicPlayerRoutes,
         adminUserRoutes: createAdminUserRouter({
             authenticate,
             requireAdmin,

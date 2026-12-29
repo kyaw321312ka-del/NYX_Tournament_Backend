@@ -132,6 +132,9 @@ function createListPublicPlayersController(listPublicPlayers) {
     return async function listPublicPlayersRequest(req, res, next) {
         try {
             const result = await listPublicPlayers.execute(req.validatedQuery);
+            if (result.cacheStatus) {
+                res.set('X-Cache-Status', result.cacheStatus);
+            }
             return res.status(200).json({
                 success: true,
                 data: result.items,

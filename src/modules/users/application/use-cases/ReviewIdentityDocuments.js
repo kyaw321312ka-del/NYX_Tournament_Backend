@@ -1,10 +1,18 @@
+const invalidateVerifiedPlayersCache = require('./invalidateVerifiedPlayersCache');
+
 class ReviewIdentityDocuments {
-    constructor({ userRepository }) {
+    constructor({ userRepository, cacheService }) {
         this.userRepository = userRepository;
+        this.cacheService = cacheService;
     }
 
-    execute(userId, verificationStatus) {
-        return this.userRepository.reviewIdentityDocuments(userId, verificationStatus);
+    async execute(userId, verificationStatus) {
+        const result = await this.userRepository.reviewIdentityDocuments(
+            userId,
+            verificationStatus,
+        );
+        await invalidateVerifiedPlayersCache(this.cacheService);
+        return result;
     }
 }
 

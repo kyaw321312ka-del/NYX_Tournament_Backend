@@ -4,7 +4,11 @@ const UpdateIdentityDocuments = require('./UpdateIdentityDocuments');
 
 test('saves submitted document sides, updates user columns, and removes replaced files', async () => {
     const calls = [];
+    const invalidations = [];
     const useCase = new UpdateIdentityDocuments({
+        cacheService: {
+            delByPattern: async (pattern) => invalidations.push(pattern),
+        },
         documentStorage: {
             save: async (buffer) => {
                 calls.push(['save', buffer.toString()]);
@@ -41,11 +45,13 @@ test('saves submitted document sides, updates user columns, and removes replaced
         ['remove', 'old-front.jpg'],
         ['remove', 'old-back.jpg'],
     ]);
+    assert.deepEqual(invalidations, ['players:verified:*']);
 });
 
 test('cleans up newly saved documents if the database update fails', async () => {
     const removed = [];
     const useCase = new UpdateIdentityDocuments({
+        cacheService: { delByPattern: async () => {} },
         documentStorage: {
             save: async (buffer) => `${buffer.toString()}.jpg`,
             remove: async (filename) => removed.push(filename),
@@ -69,6 +75,7 @@ test('cleans up newly saved documents if the database update fails', async () =>
 
 test('requires at least one identity document upload', async () => {
     const useCase = new UpdateIdentityDocuments({
+        cacheService: { delByPattern: async () => {} },
         documentStorage: { save: async () => assert.fail('Must not save an empty upload') },
         userRepository: { updateIdentityDocuments: async () => assert.fail('Must not update an empty upload') },
     });

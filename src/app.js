@@ -109,6 +109,7 @@ app.use('/api/admin', registrationRoutes.adminRoutes);
 app.use('/api', paymentMethodRoutes);
 app.use('/api', paymentRoutes);
 app.use('/api/users', userModule.userRoutes);
+app.use('/api/players', userModule.publicPlayerRoutes);
 app.use('/api', userModule.adminUserRoutes);
 app.use('/api/notifications', notificationModule.routes);
 app.use('/api', drawRoutes);

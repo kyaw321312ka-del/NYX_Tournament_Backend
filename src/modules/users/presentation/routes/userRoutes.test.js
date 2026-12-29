@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const express = require('express');
 const { once } = require('node:events');
 const createUserRouter = require('./userRoutes');
+const createPublicPlayerRouter = require('./publicPlayerRoutes');
+const ListPublicPlayers = require('../../application/use-cases/ListPublicPlayers');
 
 test('authenticated players can load their own profile at /me', async (t) => {
     let profileUserId;
@@ -195,6 +197,31 @@ test('serves a paginated public player profile list without authentication', asy
             },
         },
     }));
+    const cache = new Map();
+    let publicPlayerListCalls = 0;
+    const listPublicPlayers = new ListPublicPlayers({
+        userRepository: {
+            async listPublicPlayers(pagination) {
+                publicPlayerListCalls += 1;
+                requestedPagination = pagination;
+                return {
+                    items: [{
+                        id: 4,
+                        name: 'Test Player',
+                        age: 26,
+                        clubName: 'NYX Club',
+                        profileImageUrl: '/uploads/player-profiles/test.png',
+                    }],
+                    pagination: { ...pagination, total: 1, pageCount: 1 },
+                };
+            },
+        },
+        cacheService: {
+            get: async (key) => cache.get(key) ?? null,
+            set: async (key, value) => cache.set(key, value),
+        },
+    });
+    app.use('/api/players', createPublicPlayerRouter({ listPublicPlayers }));
     app.use((error, req, res, next) => {
         res.status(error.statusCode ?? 500).json({ message: error.message });
     });
@@ -226,4 +253,22 @@ test('serves a paginated public player profile list without authentication', asy
         total: 1,
         pageCount: 1,
     });
+
+    const verifiedResponse = await fetch(
+        `http://127.0.0.1:${server.address().port}/api/players/verified?page=1&pageSize=12`,
+    );
+    const verifiedBody = await verifiedResponse.json();
+    assert.equal(verifiedResponse.status, 200);
+    assert.deepEqual(requestedPagination, { page: 1, pageSize: 12 });
+    assert.equal(verifiedBody.data[0].name, 'Test Player');
+    assert.equal(verifiedResponse.headers.get('x-cache-status'), 'MISS');
+    assert.equal('cacheStatus' in verifiedBody, false);
+
+    const cachedResponse = await fetch(
+        `http://127.0.0.1:${server.address().port}/api/players/verified?page=1&pageSize=12`,
+    );
+    assert.equal(cachedResponse.status, 200);
+    assert.equal(cachedResponse.headers.get('x-cache-status'), 'HIT');
+    assert.equal(publicPlayerListCalls, 1);
+    assert.deepEqual(await cachedResponse.json(), verifiedBody);
 });

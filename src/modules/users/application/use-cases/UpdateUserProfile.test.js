@@ -4,6 +4,7 @@ const UpdateUserProfile = require('./UpdateUserProfile');
 
 function createUseCase({ existingEmail = 'old@example.com', emailOwner = null } = {}) {
     const calls = [];
+    const invalidations = [];
     const existing = {
         id: 7,
         email: existingEmail,
@@ -70,8 +71,12 @@ function createUseCase({ existingEmail = 'old@example.com', emailOwner = null } 
             emailOtpSender,
             profileImageStorage,
             identityDocumentStorage,
+            cacheService: {
+                delByPattern: async (pattern) => invalidations.push(pattern),
+            },
         }),
         calls,
+        invalidations,
     };
 }
 
@@ -104,12 +109,13 @@ test('updates address in the player profile and returns the account response', a
 });
 
 test('updates the club name in the user profile', async () => {
-    const { useCase, calls } = createUseCase();
+    const { useCase, calls, invalidations } = createUseCase();
 
     const result = await useCase.execute(7, { clubName: 'Yangon Badminton Club' });
 
     assert.equal(result.user.clubName, 'Yangon Badminton Club');
     assert.equal(calls[0][2].clubName, 'Yangon Badminton Club');
+    assert.deepEqual(invalidations, ['players:verified:*']);
 });
 
 test('updates the birthday as a date-only value', async () => {

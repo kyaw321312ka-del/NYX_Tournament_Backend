@@ -1,5 +1,6 @@
 const HttpError = require('../../../../shared/errors/HttpError');
 const User = require('../../../auth/domain/entities/User');
+const invalidateVerifiedPlayersCache = require('./invalidateVerifiedPlayersCache');
 
 class UpdateUserProfile {
     constructor({
@@ -9,6 +10,7 @@ class UpdateUserProfile {
         emailOtpSender,
         profileImageStorage,
         identityDocumentStorage,
+        cacheService,
     }) {
         this.userRepository = userRepository;
         this.passwordHasher = passwordHasher;
@@ -16,6 +18,7 @@ class UpdateUserProfile {
         this.emailOtpSender = emailOtpSender;
         this.profileImageStorage = profileImageStorage;
         this.identityDocumentStorage = identityDocumentStorage;
+        this.cacheService = cacheService;
     }
 
     async execute(userId, input, files = {}) {
@@ -92,6 +95,7 @@ class UpdateUserProfile {
             throw error;
         }
 
+        await invalidateVerifiedPlayersCache(this.cacheService);
         await this.removePreviousFiles(result.previousFiles ?? {});
         if (emailChange) {
             await this.emailOtpSender.sendEmailChangeOtp(emailChange.newEmail, emailChange.code);
