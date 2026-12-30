@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const bcrypt = require('bcryptjs');
 const prisma = require('../../src/shared/database/prisma');
+const approveSeedUser = require('./approveSeedUser');
 
 function validateEnvironment(env) {
     if (env.NODE_ENV === 'production') {
@@ -157,6 +158,7 @@ async function seedTournamentCategoryRegistrations(database, env, options) {
                         emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
                     },
                 });
+                await approveSeedUser(transaction, user.id);
 
                 await transaction.userProfile.upsert({
                     where: { userId: user.id },

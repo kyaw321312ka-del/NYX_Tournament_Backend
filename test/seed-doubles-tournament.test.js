@@ -15,6 +15,7 @@ const validEnvironment = {
 function createSeedContext() {
     const calls = {
         users: [],
+        identityDocumentUpserts: [],
         registrations: [],
         members: [],
         payments: [],
@@ -80,6 +81,12 @@ function createSeedContext() {
                     return { id: user.id };
                 },
                 update: async ({ where }) => ({ id: where.id }),
+            },
+            userIdentityDocuments: {
+                upsert: async (args) => {
+                    calls.identityDocumentUpserts.push(args);
+                    return {};
+                },
             },
             userProfile: { upsert: async () => ({}) },
             userCategory: { upsert: async () => ({}) },
@@ -148,6 +155,11 @@ test('seeds 15 confirmed paid doubles registrations without creating a draw', as
     assert.equal(result.registrationCount, 15);
     assert.equal(result.drawId, null);
     assert.equal(context.calls.users.length, 30);
+    assert.equal(context.calls.identityDocumentUpserts.length, 30);
+    assert.ok(context.calls.identityDocumentUpserts.every(({ create, update }) => (
+        create.verificationStatus === 'approved'
+        && update.verificationStatus === 'approved'
+    )));
     assert.equal(context.calls.registrations.length, 15);
     assert.ok(context.calls.registrations.every(({ statusId, members }) => (
         statusId === 4 && members.create.length === 2

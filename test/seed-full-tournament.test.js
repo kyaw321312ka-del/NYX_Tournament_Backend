@@ -12,6 +12,7 @@ function createSeedContext() {
         userCreates: [],
         userUpdates: [],
         profileUpserts: [],
+        identityDocumentUpserts: [],
         userCategoryUpserts: [],
         registrationCreates: [],
         registrationUpdates: [],
@@ -104,6 +105,12 @@ function createSeedContext() {
                 update: async ({ where, data }) => {
                     calls.userUpdates.push(data);
                     return { id: where.id };
+                },
+            },
+            userIdentityDocuments: {
+                upsert: async (args) => {
+                    calls.identityDocumentUpserts.push(args);
+                    return {};
                 },
             },
             userProfile: {
@@ -275,6 +282,11 @@ test('seeds 35 test players through paid registrations and a published 64-slot d
     assert.equal(context.registrations.size, 35);
     assert.equal(context.payments.size, 35);
     assert.equal(context.calls.userCreates.length, 35);
+    assert.equal(context.calls.identityDocumentUpserts.length, 70);
+    assert.ok(context.calls.identityDocumentUpserts.every(({ create, update }) => (
+        create.verificationStatus === 'approved'
+        && update.verificationStatus === 'approved'
+    )));
     assert.equal(context.calls.registrationCreates.length, 35);
     assert.equal(context.calls.paymentCreates.length, 35);
     assert.equal(context.calls.paymentUpdates.length, 35);

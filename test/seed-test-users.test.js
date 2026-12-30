@@ -8,6 +8,7 @@ function createDatabase({ existingUsers = [] } = {}) {
         transactions: 0,
         creates: [],
         lookups: [],
+        identityDocumentUpserts: [],
     };
     const existingByEmail = new Map(existingUsers.map((user) => [user.email, user]));
     const database = {
@@ -32,6 +33,12 @@ function createDatabase({ existingUsers = [] } = {}) {
                         };
                         existingByEmail.set(data.email, user);
                         return user;
+                    },
+                },
+                userIdentityDocuments: {
+                    upsert: async (args) => {
+                        calls.identityDocumentUpserts.push(args);
+                        return {};
                     },
                 },
             });
@@ -78,6 +85,11 @@ test('creates the three verified player accounts with a bcrypt password hash', a
     ]);
     assert.ok(results.every(({ created }) => created));
     assert.equal(calls.creates.length, 3);
+    assert.equal(calls.identityDocumentUpserts.length, 3);
+    assert.ok(calls.identityDocumentUpserts.every(({ create, update }) => (
+        create.verificationStatus === 'approved'
+        && update.verificationStatus === 'approved'
+    )));
     assert.ok(calls.creates.every(({ roleId, gender, emailVerifiedAt }) => (
         roleId === 2 && gender === 'male' && emailVerifiedAt instanceof Date
     )));
@@ -105,4 +117,8 @@ test('leaves existing accounts unchanged and can be safely rerun', async () => {
     assert.ok(firstRun.slice(1).every(({ created }) => created));
     assert.ok(secondRun.every(({ created }) => !created));
     assert.equal(calls.creates.length, 2);
+    assert.equal(calls.identityDocumentUpserts.length, 4);
+    assert.ok(calls.identityDocumentUpserts.every(({ update }) => (
+        update.verificationStatus === 'approved'
+    )));
 });

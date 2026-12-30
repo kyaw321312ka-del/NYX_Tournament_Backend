@@ -5,6 +5,7 @@ const LocalPaymentProofStorage = require('../../src/modules/payments/infrastruct
 const SingleEliminationGenerator = require('../../src/modules/draws/domain/services/SingleEliminationGenerator');
 const PrismaTournamentDrawRepository = require('../../src/modules/draws/infrastructure/repositories/PrismaTournamentDrawRepository');
 const prisma = require('../../src/shared/database/prisma');
+const approveSeedUser = require('./approveSeedUser');
 const {
     validateEnvironment,
     getPaymentProof,
@@ -216,6 +217,8 @@ async function seedDoublesTournament(database, env, dependencies = {}, options =
                         },
                         select: { id: true },
                     });
+
+                await approveSeedUser(transaction, user.id);
 
                 await transaction.userProfile.upsert({
                     where: { userId: user.id },

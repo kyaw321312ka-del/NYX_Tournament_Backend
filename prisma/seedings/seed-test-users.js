@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const bcrypt = require('bcryptjs');
 const prisma = require('../../src/shared/database/prisma');
+const approveSeedUser = require('./approveSeedUser');
 
 const TEST_USERS = [
     { name: 'Test Player 1', email: 'godnear259@gmail.com' },
@@ -42,6 +43,9 @@ async function seedTestUsers(database, env) {
             });
 
             if (existingUser) {
+                if (existingUser.role?.name === 'user') {
+                    await approveSeedUser(transaction, existingUser.id);
+                }
                 results.push({ created: false, user: existingUser });
                 continue;
             }
@@ -61,6 +65,7 @@ async function seedTestUsers(database, env) {
                     role: { select: { name: true } },
                 },
             });
+            await approveSeedUser(transaction, user.id);
             results.push({ created: true, user });
         }
 
@@ -72,7 +77,7 @@ if (require.main === module) {
     seedTestUsers(prisma, process.env)
         .then((results) => {
             for (const { created, user } of results) {
-                console.log(created ? 'Test user created:' : 'Test user already exists; left unchanged:', user);
+                console.log(created ? 'Test user created:' : 'Test user exists; verification approved:', user);
             }
         })
         .catch((error) => {
